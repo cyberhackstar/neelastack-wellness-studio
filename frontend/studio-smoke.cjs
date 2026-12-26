@@ -54,6 +54,7 @@ async function check(){
     await button('Close preview').click();
     await button('Today').click();
     await button('Brand & website').click();
+    await page.getByLabel('Headline',{exact:true}).waitFor();
     assert.equal(await page.getByLabel('Headline',{exact:true}).inputValue(),'Room to move');
     await page.getByText('Photography and logo',{exact:true}).click();
     await button('Choose or upload · Hero image').click();

@@ -26,7 +26,7 @@ const { mkdirSync } = require('node:fs');
     await page.locator('.burger').click();
     await page.waitForFunction(()=>document.activeElement===document.querySelector('#nav a'));
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.burger').getAttribute('aria-expanded'),'false');
+    await page.locator('.burger[aria-expanded="false"]').waitFor();
     assert.ok(await page.locator('.burger').evaluate(el=>document.activeElement===el));
     await page.locator('a[href*="student-login?class="]').first().click();
     await page.getByText('Coming up',{exact:true}).waitFor();
