@@ -165,7 +165,13 @@ export class Student {
       action==='pause'?'Pause recurring billing now? Already paid access keeps its original expiry.':'Resume billing now? Razorpay may collect payment immediately.';
     if(!window.confirm(text))return;
     return this.run(async()=>{
-      await student('membership/'+id+'/'+action,this.key,option?{...option,consent:true}:{});
+      try{
+        await student('membership/'+id+'/'+action,this.key,option?{...option,consent:true}:{});
+      }catch{
+        await this.refresh().catch(()=>{});
+        this.note.set('Billing change could not be confirmed. Check with your instructor before retrying.');
+        return;
+      }
       this.stop.set(false);await this.refresh();
       this.note.set(option?'Current mandate stopped. Return after expiry to authorise the new plan.':'Billing updated.');
     });

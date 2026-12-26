@@ -16,11 +16,11 @@ export class Settings {
       this.deliveryNote.set(save?'Preferences saved.':'');
     }catch{this.deliveryNote.set('Could not load or save preferences. Check email and site configuration.');}
   }
-  offer={code:'',percent:10,ends:''};
-  stats=signal<{offers:{code:string;percent:number;ends:string}[];campaigns:{source:string;campaign:string;hits:number;orders:number;paid:number;net:number}[]}|null>(null);
+  offer={code:'',percent:10,starts:'',ends:''};
+  stats=signal<{offers:{code:string;percent:number;starts:string|null;ends:string}[];campaigns:{source:string;campaign:string;hits:number;orders:number;paid:number;net:number}[]}|null>(null);
   async growth(method='GET',code=''){
     try{
-      if(method!=='GET') await api(method,'/api/admin/offer'+code,method==='POST'?this.offer:undefined);
+      if(method!=='GET') await api(method,'/api/admin/offer'+code,method==='POST'?{...this.offer,starts:this.offer.starts||null}:undefined);
       this.stats.set(await api('GET','/api/admin/growth'));
     }catch{this.note.set('Check the discount code, percentage and date.');}
   }

@@ -199,6 +199,20 @@ class PaymentTest {
         }
     }
 
+    @Test @org.springframework.transaction.annotation.Transactional
+    void couponHonoursBothEndsOfIndiaWindow(){
+        jdbc.update("""
+          INSERT INTO studio_offer(code,percent,starts,ends)
+          SELECT 'EARLY',10,t+1,t+2 FROM (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date t) window_date
+          """);
+        var pack=new PaymentController.Quote("personal-coaching","EARLY",5);
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,()->ledger.quote(pack));
+        jdbc.update("UPDATE studio_offer SET starts=starts-1, ends=ends-2 WHERE code='EARLY'");
+        assertEquals(899550,ledger.quote(pack).get("amount"));
+        jdbc.update("UPDATE studio_offer SET starts=starts-1, ends=ends-1 WHERE code='EARLY'");
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,()->ledger.quote(pack));
+    }
+
     @Test void quotesAndInvoiceAreServerOwned() throws Exception {
         jdbc.update("INSERT INTO studio_offer VALUES ('FLOW20',20,current_date+1)");
         try{

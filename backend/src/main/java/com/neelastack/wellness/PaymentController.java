@@ -76,7 +76,7 @@ public class PaymentController {
         if(subtotal>Integer.MAX_VALUE)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         price=(int)subtotal;
         if(q.coupon()!=null && !q.coupon().isBlank()){
-            int discount=db.sql("SELECT percent FROM studio_offer WHERE code=? AND ends>=(now() AT TIME ZONE 'Asia/Kolkata')::date")
+            int discount=db.sql("SELECT percent FROM studio_offer WHERE code=? AND (starts IS NULL OR starts<=(now() AT TIME ZONE 'Asia/Kolkata')::date) AND ends>=(now() AT TIME ZONE 'Asia/Kolkata')::date")
                 .param(q.coupon()).query(Integer.class).optional().orElseThrow(()->new ResponseStatusException(HttpStatus.BAD_REQUEST));
             price=(int)((long)price*(100-discount)/100);
         }

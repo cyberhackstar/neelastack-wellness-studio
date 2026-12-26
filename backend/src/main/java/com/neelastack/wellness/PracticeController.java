@@ -81,9 +81,10 @@ class PracticeController {
             WHERE r.email=? AND r.state<>'cancelled' ORDER BY p.starts
             """,email),
             "orders",db.queryForList("""
-                SELECT o.order_id,o.payment_id,p.name,o.amount,o.refunded,o.display_status AS status,o.created_at,o.paid_at,
+                SELECT o.order_id,o.payment_id,coalesce(po.label,p.name) AS name,o.amount,o.refunded,o.display_status AS status,o.created_at,o.paid_at,
                     (SELECT amount FROM refund_request WHERE order_id=o.order_id AND state IN ('unknown','pending')) AS reviewing
                 FROM purchase_summary o
+                JOIN payment_order po ON po.order_id=o.order_id
                 JOIN product p ON o.slug=p.slug WHERE lower(o.email)=? ORDER BY o.created_at DESC
                 """,email),
             "lessons",db.queryForList("""

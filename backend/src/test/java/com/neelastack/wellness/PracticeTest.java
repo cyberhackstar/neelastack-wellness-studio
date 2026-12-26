@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties={"ADMIN_PASSWORD=test-only","studio.from=studio@example.com"})
+@SpringBootTest(properties={"ADMIN_PASSWORD=test-only","studio.from=studio@example.com","PUBLIC_SITE_URL=https://studio.example.invalid"})
 class PracticeTest {
     @MockitoBean JavaMailSender mail;
     @Test void codeIsSingleUseAndLogoutRevokesToken() {
@@ -98,6 +98,20 @@ class PracticeTest {
         }
     }
 
+    @Autowired StudioAutomation automations;
+    @Autowired RegistrationService registration;
+    @Test @org.springframework.transaction.annotation.Transactional
+    void sendsRequestedChallengeInvitationOnceOnly(){
+        automations.configure(new StudioAutomation.Options(false,true));
+        registration.register(new RegistrationRequest("challenge","Trial","am","Member","+919811112233","single@example.invalid",true,true));
+        db.update("UPDATE registration SET followup_at=now()-interval '5 minutes' WHERE email='single@example.invalid'");
+        automations.deliver();
+        automations.deliver();
+        var sent=ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail,org.mockito.Mockito.atLeastOnce()).send(sent.capture());
+        assertEquals(1,sent.getAllValues().stream().filter(m->"Your next practice".equals(m.getSubject())
+            && java.util.Arrays.equals(m.getTo(),new String[]{"single@example.invalid"})).count());
+    }
     @Test void manualPassKeepsUnusedDays(){
         var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
         var pass=new PracticeController.Pass("freeze@example.com","Signature",today.plusDays(5));

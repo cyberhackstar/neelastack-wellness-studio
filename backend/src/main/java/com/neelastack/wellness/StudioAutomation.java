@@ -56,7 +56,7 @@ class StudioAutomation {
             SELECT p.order_id,p.amount,p.label FROM payment_order p WHERE p.order_id=? AND lower(p.email)=? AND p.status='pending'
               AND p.created_at>now()-interval '48 hours'
               AND NOT EXISTS(SELECT 1 FROM payment_order x WHERE lower(x.email)=? AND x.slug=p.slug AND x.order_id<>p.order_id
-                 AND (x.status='paid' OR x.created_at>p.created_at))
+                 AND ((x.status='paid' AND (x.slug<>'personal-coaching' OR x.paid_at>=p.created_at)) OR x.created_at>p.created_at))
             """,id,email,email);
         if(rows.isEmpty() || !review.retryable(id) ||
           !Boolean.TRUE.equals(db.queryForObject("SELECT status='pending' FROM payment_order WHERE order_id=?",Boolean.class,id)))

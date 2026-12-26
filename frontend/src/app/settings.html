@@ -59,9 +59,10 @@
 <form (ngSubmit)="growth('POST')" ngNativeValidate>
 <label>Reusable code · all one-time purchases<input name="coupon" required pattern="[A-Z0-9]{3,20}" [(ngModel)]="offer.code"></label>
 <label>Discount %<input name="percent" type="number" min="1" max="80" required [(ngModel)]="offer.percent"></label>
+<label>Starts (India) · blank for immediate use<input type="date" name="starts" [(ngModel)]="offer.starts"></label>
 <label>Valid through (India)<input type="date" required name="ends" [(ngModel)]="offer.ends"></label>
 <button class="btn">Save offer</button></form>
-@for(o of data.offers;track o.code){<p>{{o.code}} · {{o.percent}}% · {{o.ends}} <button class="link" (click)="growth('DELETE','/'+o.code)">Disable</button></p>}
+@for(o of data.offers;track o.code){<p>{{o.code}} · {{o.percent}}% · {{o.starts || "Immediate"}} through {{o.ends}} <button class="link" (click)="growth('DELETE','/'+o.code)">Disable</button></p>}
 <h3>Last 30 days · One-time checkout</h3>
 <p>Tag a bio link with ?utm_source=instagram&amp;utm_campaign=morning</p>
 @for(c of data.campaigns;track $index){

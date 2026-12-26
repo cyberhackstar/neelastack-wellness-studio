@@ -124,7 +124,11 @@ export class Sheet {
       if (typeof el.showModal !== 'function') return; // server render
       if (this.reg.offer() && !el.open) {
         this.form.controls.followup.reset(false);
-        if(this.live && this.isChallenge())void fetch('/api/followups',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(o=>this.challengeReminder.set(!!o.challenge)).catch(()=>{}); this.done.set(''); this.error.set(''); el.showModal(); }
+        if(this.live && this.isChallenge())void fetch('/api/followups',{cache:'no-store'})
+          .then(async r=>r.ok && (await r.json()).challenge===true)
+          .then(enabled=>this.challengeReminder.set(enabled)).catch(()=>this.challengeReminder.set(false));
+        this.done.set(''); this.error.set(''); el.showModal();
+      }
       else if (!this.reg.offer() && el.open) el.close();
     });
   }
