@@ -1,0 +1,9 @@
+[Unit]
+Description=Wellness database and private recordings for %i
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/bin/bash /usr/local/lib/wellness/backup.sh %i /var/backups/wellness

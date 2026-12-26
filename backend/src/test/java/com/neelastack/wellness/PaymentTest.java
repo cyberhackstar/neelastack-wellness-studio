@@ -111,6 +111,24 @@ class PaymentTest {
         return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    @Test void quotesAndInvoiceAreServerOwned() throws Exception {
+        jdbc.update("INSERT INTO studio_offer VALUES ('FLOW20',20,current_date+1)");
+        try{
+            String body="""
+                {"slug":"mindful-reset","name":"Priya","phone":"+919876543210","email":"priya@example.com","consent":true,"coupon":"FLOW20","expected":63920}
+                """;
+            assertEquals(409,post("/api/payments/order",body.replace("63920","101"),null).statusCode());
+            assertEquals(201,post("/api/payments/order",body,null).statusCode());
+            assertEquals(63920,jdbc.queryForObject("SELECT amount FROM payment_order",Integer.class));
+            ledger.markPaid("order_TEST1","pay_invoice",63920);
+            ledger.markPaid("order_TEST1","pay_invoice",63920);
+            assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM invoice WHERE payment_id='pay_invoice' AND amount=63920",Integer.class));
+        }finally{
+            jdbc.update("DELETE FROM invoice WHERE payment_id='pay_invoice'");
+            jdbc.update("DELETE FROM studio_offer WHERE code='FLOW20'");
+        }
+    }
+
     private void order() throws Exception {
         var res = post("/api/payments/order",
                 "{\"slug\":\"mindful-reset\",\"name\":\"Priya\",\"phone\":\"+919876543210\",\"consent\":true,\"amount\":1}", null);

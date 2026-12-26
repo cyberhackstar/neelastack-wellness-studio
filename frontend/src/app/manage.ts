@@ -54,6 +54,13 @@ export class Manage {
         'Unable to save or load. Check the form, date, meeting provider and login.');
     }finally{this.busy.set(false);}
   }
+  createMeeting(){
+    return this.run(async()=>{
+      const result=await api<{link:string}>('POST','/api/admin/meeting',{});
+      this.event.meeting=result.link;
+      this.message.set('Google Meet link created. Publish the class to use it.');
+    });
+  }
   publish(){
     return this.run(async()=>{
       const starts=new Date(this.event.starts+':00+05:30').toISOString();

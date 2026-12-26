@@ -15,7 +15,7 @@ WHERE email IS NOT NULL AND display_status IN ('paid','partial')
 UNION
 SELECT m.email,p.slug FROM current_members m CROSS JOIN product p
 WHERE (m.plan <> 'Essential' OR p.slug='yoga-foundations') AND p.slug<>'personal-coaching'
-UNION SELECT email,'yoga-foundations' FROM referrals WHERE conversions>=3;
+UNION SELECT email,'yoga-foundations'::varchar(60) FROM referrals WHERE conversions>=3;
 
 CREATE TABLE invoice (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, payment_id text UNIQUE NOT NULL,

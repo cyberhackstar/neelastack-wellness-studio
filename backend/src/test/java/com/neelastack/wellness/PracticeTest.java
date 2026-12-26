@@ -94,6 +94,27 @@ class PracticeTest {
         }
     }
 
+    @Test void prepaidCreditsAreSingleUseAndReleasedOnCancellation() {
+        String email="buyer@example.com";
+        db.update("insert into student_session values (?,?,now()+interval '1 hour')",StudentAccess.hash("buyer"),email);
+        for(int hour:List.of(2,4)) api.publish(new PracticeController.Event("Coaching",Instant.now().plusSeconds(hour*3600),60,1,
+            "https://meet.google.com/abc-defg-hij",email,true));
+        var ids=db.queryForList("select id from practice order by id",Long.class);
+        var first=new PracticeController.Booking(ids.get(0),null);
+        var second=new PracticeController.Booking(ids.get(1),null);
+        assertThrows(ResponseStatusException.class,()->api.book("buyer",first));
+        db.update("INSERT INTO payment_order(order_id,slug,amount,name,phone,email,status) VALUES ('order_coach','personal-coaching',199900,'Coach','123',?,'paid')",email);
+        try{
+            assertEquals("booked",api.book("buyer",first).get("state"));
+            assertThrows(ResponseStatusException.class,()->api.book("buyer",second));
+            api.cancel("buyer",ids.get(0));
+            assertEquals("booked",api.book("buyer",second).get("state"));
+        }finally{
+            db.update("DELETE FROM reservation WHERE email=?",email);
+            db.update("DELETE FROM payment_order WHERE order_id='order_coach'");
+        }
+    }
+
     @Test void onlyInvitedStudentCanBookAndTeacherCannotOverlap() {
         for(String key:List.of("a","b")) db.update("insert into student_session values (?,?,now()+interval '1 hour')",
             StudentAccess.hash(key),key+"@example.com");
