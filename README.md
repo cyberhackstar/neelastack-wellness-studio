@@ -26,6 +26,17 @@ proxy) before collecting real details: the admin login uses HTTP Basic.
 - Batch capacity (demo value 30): the Seats tab in the studio
 - Class "Reserve" buttons record interest only; they do not book a dated seat
 
+## Payments (Razorpay)
+
+1. Put **test** keys and a random webhook secret (32+ characters) in `.env`, then `docker compose up -d --build`.
+2. In the Razorpay dashboard add a webhook to `https://your-domain/api/payments/webhook`
+   with the same secret and the events `payment.captured` and `order.paid`.
+3. Make one test purchase and confirm it shows as `paid` in the studio. Only then use live keys.
+
+Sold online: Move With Ease, The Mindful Reset, Yoga Foundations. Server prices are in the
+`product` table (paise). Keep them equal to the prices in `brand.ts`. Monthly and private
+sessions remain enquiries. Refunds are made in the Razorpay dashboard and are not reflected here.
+
 ## Customise for a client
 
 - Content, prices, schedule, batches, photos: `frontend/src/app/brand.ts`
@@ -42,7 +53,7 @@ proxy) before collecting real details: the admin login uses HTTP Basic.
 | 2. Campaign pages, registration, booking | Partial: challenge page and link-in-bio; registration is local demo only |
 | 3. Student dashboard | Not started |
 | 4. Instructor admin | Partial: `/admin` for sign-ups, weekly classes and challenge seats. No content editing |
-| 5. Java 21 / Spring Boot backend, Razorpay, integrations | Partial: registration API, batch capacity, CSV export. No payments or messaging |
+| 5. Java 21 / Spring Boot backend, Razorpay, integrations | Partial: registration API, batch capacity, CSV export. Razorpay one-time purchases (untested with real Razorpay). No subscriptions, refunds or messaging |
 | 6. Testing, performance, security, deployment | Unit tests for core logic only |
 
 Not yet done: OTP, dated class booking, email/WhatsApp, payments, sitemap, social preview

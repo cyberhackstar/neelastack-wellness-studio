@@ -1,0 +1,128 @@
+package com.neelastack.wellness;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * One-time programme purchases. An order becomes "paid" only when Razorpay says the money
+ * is captured: through a signed checkout result checked against the API, or a signed webhook.
+ */
+@RestController
+public class PaymentController {
+    record OrderRequest(
+            @NotBlank @Size(max = 60) String slug,
+            @NotBlank @Size(max = 80) String name,
+            @NotNull @Pattern(regexp = "\\+[1-9][0-9 ]{7,16}") String phone,
+            @Email @Size(max = 160) String email,
+            @AssertTrue boolean consent) {}
+
+    record VerifyRequest(
+            @NotBlank @Pattern(regexp = "order_[A-Za-z0-9]{1,30}") String orderId,
+            @NotBlank @Pattern(regexp = "pay_[A-Za-z0-9]{1,30}") String paymentId,
+            @NotBlank String signature) {}
+
+    private final JdbcClient db;
+    private final Razorpay razorpay;
+    private final JsonMapper json;
+
+    PaymentController(JdbcClient db, Razorpay razorpay, JsonMapper json) {
+        this.db = db;
+        this.razorpay = razorpay;
+        this.json = json;
+    }
+
+    /** Programmes that can be bought online. Empty while payments are off. */
+    @GetMapping("/api/products")
+    List<Map<String, Object>> products() {
+        return razorpay.enabled() ? db.sql("SELECT slug, name, price FROM product ORDER BY slug").query().listOfRows() : List.of();
+    }
+
+    @PostMapping("/api/payments/order")
+    @ResponseStatus(HttpStatus.CREATED)
+    Map<String, Object> order(@Valid @RequestBody OrderRequest r) {
+        requireEnabled();
+        int price = db.sql("SELECT price FROM product WHERE slug = ?").param(r.slug())
+                .query(Integer.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown_product"));
+        String orderId = razorpay.createOrder(price);
+        String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
+        db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone, email) VALUES (?, ?, ?, ?, ?, ?)")
+                .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""), email)
+                .update();
+        return Map.of("keyId", razorpay.keyId(), "orderId", orderId, "amount", price);
+    }
+
+    @PostMapping("/api/payments/verify")
+    Map<String, String> verify(@Valid @RequestBody VerifyRequest r) {
+        requireEnabled();
+        int amount = db.sql("SELECT amount FROM payment_order WHERE order_id = ?").param(r.orderId())
+                .query(Integer.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!razorpay.signedByCheckout(r.orderId(), r.paymentId(), r.signature())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "bad_signature");
+        }
+        JsonNode payment = razorpay.payment(r.paymentId());
+        boolean captured = payment.path("status").asString("").equals("captured")
+                && payment.path("order_id").asString("").equals(r.orderId())
+                && payment.path("amount").asInt(0) == amount;
+        if (captured) {
+            markPaid(r.orderId(), r.paymentId(), amount);
+        }
+        // "pending": the webhook completes it once the money is captured.
+        return Map.of("status", captured ? "paid" : "pending");
+    }
+
+    @PostMapping("/api/payments/webhook")
+    void webhook(@RequestBody byte[] body, @RequestHeader(name = "X-Razorpay-Signature", required = false) String signature) {
+        requireEnabled();
+        if (!razorpay.signedByWebhook(body, signature)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "bad_signature");
+        }
+        JsonNode event = json.readTree(body);
+        String type = event.path("event").asString("");
+        if (type.equals("payment.captured") || type.equals("order.paid")) {
+            JsonNode payment = event.path("payload").path("payment").path("entity");
+            // Safe to repeat: Razorpay retries, and only a pending order changes.
+            markPaid(payment.path("order_id").asString(""), payment.path("id").asString(""), payment.path("amount").asInt(0));
+        }
+    }
+
+    @GetMapping("/api/admin/orders")
+    List<Map<String, Object>> orders() {
+        return db.sql("""
+                SELECT order_id AS "orderId", slug, amount, name, phone, status, created_at AS "createdAt"
+                FROM payment_order ORDER BY created_at DESC""").query().listOfRows();
+    }
+
+    private void markPaid(String orderId, String paymentId, int amount) {
+        db.sql("""
+                UPDATE payment_order SET status = 'paid', payment_id = ?, paid_at = now()
+                WHERE order_id = ? AND amount = ? AND status = 'pending'""")
+                .params(paymentId, orderId, amount)
+                .update();
+    }
+
+    private void requireEnabled() {
+        if (!razorpay.enabled()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "payments_off");
+        }
+    }
+}

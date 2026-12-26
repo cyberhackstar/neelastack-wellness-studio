@@ -1,0 +1,112 @@
+import { Component, afterNextRender, inject, input, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { environment } from '../environments/environment';
+import { ApiError, Order, Product, api } from './api';
+import { BRAND, inr } from './brand';
+
+interface Result { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
+type Checkout = new (options: Record<string, unknown>) => { open(): void };
+
+function loadCheckout(): Promise<Checkout> {
+  const w = window as unknown as { Razorpay?: Checkout };
+  if (w.Razorpay) return Promise.resolve(w.Razorpay);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => (w.Razorpay ? resolve(w.Razorpay) : reject(new Error('checkout')));
+    script.onerror = () => { script.remove(); reject(new Error('checkout')); };
+    document.head.append(script);
+  });
+}
+
+/** Buy button for programmes that the server says can be paid for online. */
+@Component({
+  selector: 'app-pay',
+  imports: [ReactiveFormsModule],
+  template: `
+    @if (product(); as p) {
+      <div class="pay">
+        @if (state() === 'paid') {
+          <p role="status"><strong>{{ live ? 'Payment received.' : 'Demonstration complete.' }}</strong>
+            {{ live ? 'We will send your joining details.' : 'No money was taken and nothing was saved.' }}</p>
+        } @else if (state() === 'pending') {
+          <p role="status"><strong>Payment is being confirmed.</strong> Please do not pay again. We will update your order once the bank confirms.</p>
+        } @else if (!open()) {
+          <button class="btn" (click)="open.set(true)">{{ live ? 'Buy for ' + inr(p.price / 100) : 'Try demo checkout' }}</button>
+        } @else {
+          <form [formGroup]="form" (ngSubmit)="pay()" novalidate>
+            <label>Full name<input formControlName="name" autocomplete="name" /></label>
+            <label>Mobile with country code<input formControlName="phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" /></label>
+            <label>Email (optional)<input formControlName="email" type="email" autocomplete="email" /></label>
+            <label class="check"><input type="checkbox" formControlName="consent" /> I agree to be contacted about this purchase and accept the refund policy.</label>
+            @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+            <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Please wait…' : live ? 'Pay ' + inr(p.price / 100) : 'Simulate payment' }}</button>
+          </form>
+        }
+      </div>
+    }
+  `,
+})
+export class Pay {
+  slug = input.required<string>();
+  protected readonly live = environment.live;
+  protected readonly inr = inr;
+  protected readonly product = signal<Product | null>(null);
+  protected readonly open = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly state = signal<'' | 'paid' | 'pending'>('');
+  protected form = inject(FormBuilder).nonNullable.group({
+    name: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
+    phone: ['', [Validators.required, Validators.pattern(/^\+[1-9][\d ]{7,16}$/)]],
+    email: ['', Validators.email],
+    consent: [false, Validators.requiredTrue],
+  });
+
+  constructor() {
+    afterNextRender(async () => {
+      try {
+        const all = await api<Product[]>('GET', '/api/products');
+        this.product.set(all.find((p) => p.slug === this.slug()) ?? null);
+      } catch { /* The enquiry button on the page still works. */ }
+    });
+  }
+
+  protected async pay() {
+    if (this.busy()) return;
+    if (this.form.invalid) return this.error.set('Enter your name, mobile with country code (+91…), a valid email if any, and tick the box.');
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const details = this.form.getRawValue();
+      const order = await api<Order>('POST', '/api/payments/order', { ...details, slug: this.slug() });
+      if (!this.live) return this.state.set('paid');
+      const Razorpay = await loadCheckout();
+      new Razorpay({
+        key: order.keyId, order_id: order.orderId, amount: order.amount, currency: 'INR',
+        name: BRAND.fullName, description: this.product()!.name,
+        prefill: { name: details.name, contact: details.phone, email: details.email },
+        theme: { color: '#263f35' },
+        handler: (r: Result) => void this.confirm(r),
+        modal: { ondismiss: () => this.busy.set(false) },
+      }).open();
+      return;
+    } catch (e) {
+      this.error.set(e instanceof ApiError && e.status === 429 ? 'Too many attempts. Please wait a minute.' : 'Payment could not start. No money was taken. Please try again.');
+    }
+    this.busy.set(false);
+  }
+
+  private async confirm(r: Result) {
+    try {
+      const res = await api<{ status: 'paid' | 'pending' }>('POST', '/api/payments/verify', {
+        orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature,
+      });
+      this.state.set(res.status);
+    } catch {
+      // Money may have moved; the webhook is the fallback, so never invite a second payment.
+      this.state.set('pending');
+    }
+    this.busy.set(false);
+  }
+}

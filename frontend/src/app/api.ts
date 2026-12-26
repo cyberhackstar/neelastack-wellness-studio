@@ -1,5 +1,5 @@
 import { environment } from '../environments/environment';
-import { CLASSES } from './brand';
+import { CLASSES, PROGRAMMES } from './brand';
 
 export interface ClassSlot { id?: number; day: number; time: string; name: string; min: number; level: string }
 export interface SignUp {
@@ -7,6 +7,10 @@ export interface SignUp {
   phone: string; email: string | null; status: 'new' | 'contacted'; createdAt: string;
 }
 export interface Seats { id: string; capacity: number; taken: number }
+
+export interface Product { slug: string; name: string; price: number }
+export interface Order { keyId: string; orderId: string; amount: number }
+export interface Purchase { orderId: string; slug: string; amount: number; name: string; phone: string; status: 'pending' | 'paid'; createdAt: string }
 
 export class ApiError extends Error {
   constructor(readonly status: number) { super('HTTP ' + status); }
@@ -46,6 +50,9 @@ const db = {
 
 function demo(method: string, path: string, body: unknown): unknown {
   const [, resource, key] = /^\/api(?:\/admin)?\/([a-z]+)(?:\/(\w+))?/.exec(path)!;
+  if (resource === 'products') return PROGRAMMES.filter((p) => !p.unit && p.format !== 'Private live').map((p) => ({ slug: p.slug, name: p.name, price: p.price * 100 }));
+  if (resource === 'payments') return { keyId: 'demo', orderId: 'order_DEMO', amount: 0 };
+  if (resource === 'orders') return [{ orderId: 'order_DEMO1', slug: 'mindful-reset', amount: 79900, name: 'Sample Student D', phone: '+91 90000 00006', status: 'paid', createdAt: '2026-12-24T10:00:00+05:30' }];
   if (resource === 'classes') {
     if (method === 'GET') return [...db.classes].sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
     if (method === 'DELETE') db.classes = db.classes.filter((c) => c.id !== +key);

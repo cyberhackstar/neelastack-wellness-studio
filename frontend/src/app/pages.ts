@@ -2,11 +2,12 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../environments/environment';
 import { BRAND, FAQS, PROGRAMMES, inr } from './brand';
+import { Pay } from './pay';
 import { Art, Registration } from './ui';
 
 @Component({
   selector: 'app-programme',
-  imports: [RouterLink, Art],
+  imports: [RouterLink, Art, Pay],
   template: `
     @if (p(); as p) {
       <article class="wrap detail">
@@ -16,7 +17,8 @@ import { Art, Registration } from './ui';
           <h1>{{ p.name }}</h1>
           <p class="lead">{{ p.short }}</p>
           <p class="price">{{ inr(p.price) }}<small>{{ p.unit }}</small></p>
-          <button class="btn" (click)="reg.open(p.name)">Request enrolment</button>
+          @for (s of [p.slug]; track s) { <app-pay [slug]="s" /> }
+          <button class="link" (click)="reg.open(p.name)">Ask about this programme</button>
           <dl>
             <dt>Duration</dt><dd>{{ p.duration }}</dd>
             <dt>Schedule</dt><dd>{{ p.schedule }}</dd>
@@ -93,10 +95,12 @@ export class BioPage {
 
 const LEGAL: Record<string, [string, string]> = {
   privacy: ['Privacy policy', environment.live
-    ? 'When you register, your name, phone number, optional email and chosen offer are stored so you can be contacted about it. This is sample text: publish a full policy, including retention and deletion, before launch.'
+    ? 'When you register or buy, your name, phone number, optional email and chosen offer are stored so you can be contacted about it. Payments are processed by Razorpay; card and bank details are never stored here. This is sample text: publish a full policy, including retention and deletion, before launch.'
     : 'This demo sends no personal data to any server. Only the chosen offer and batch are kept in your browser.'],
   terms: ['Terms and conditions', 'Demonstration site. No services are sold and no contract is formed.'],
-  refunds: ['Refund policy', 'No payments are collected. The creator must publish their own cancellation and refund terms before launch.'],
+  refunds: ['Refund policy', environment.live
+    ? 'Sample text: publish your cancellation and refund terms here before accepting payments.'
+    : 'No payments are collected. The creator must publish their own cancellation and refund terms before launch.'],
   wellness: ['Wellness disclaimer', 'Classes are for general wellbeing and are not medical advice. Speak to a qualified professional before starting if you have a health concern, and stop if something hurts.'],
 };
 

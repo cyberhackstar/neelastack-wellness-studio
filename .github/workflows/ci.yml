@@ -42,6 +42,8 @@ jobs:
           curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/registrations | grep CI
           curl --fail http://127.0.0.1:8088/api/classes | grep "Slow Sunday"
           curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/batches
+          curl --fail http://127.0.0.1:8088/api/products | grep "\[\]"
+          curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/orders
           curl --fail http://127.0.0.1:8088/admin/ | grep -i "studio"
           curl --fail http://127.0.0.1:8088/programmes/move-with-ease/ | grep "Move With Ease"
       - if: failure()

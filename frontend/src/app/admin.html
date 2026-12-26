@@ -19,6 +19,7 @@
       <button [attr.aria-pressed]="tab() === 'signups'" (click)="tab.set('signups')">Sign-ups ({{ fresh() }} new)</button>
       <button [attr.aria-pressed]="tab() === 'classes'" (click)="tab.set('classes')">Classes</button>
       <button [attr.aria-pressed]="tab() === 'seats'" (click)="tab.set('seats')">Seats</button>
+      <button [attr.aria-pressed]="tab() === 'payments'" (click)="tab.set('payments')">Payments</button>
     </nav>
 
     @switch (tab()) {
@@ -72,6 +73,19 @@
             </li>
           } @empty { <li>No classes yet.</li> }
         </ul>
+      }
+      @case ('payments') {
+        <button class="btn small ghost" (click)="refresh()" [disabled]="busy()">Refresh</button>
+        <ul>
+          @for (o of orders(); track o.orderId) {
+            <li>
+              <div><strong>{{ o.name }}</strong> <span class="tag">{{ o.status }}</span>
+                <p>{{ o.slug }} · ₹{{ o.amount / 100 }}</p>
+                <p>{{ o.phone }} · {{ o.createdAt.slice(0, 10) }}</p></div>
+            </li>
+          } @empty { <li>No payments yet.</li> }
+        </ul>
+        <p class="note">"Pending" means no confirmed money. Check the Razorpay dashboard. Refunds are made there and are not shown here.</p>
       }
       @case ('seats') {
         <ul>

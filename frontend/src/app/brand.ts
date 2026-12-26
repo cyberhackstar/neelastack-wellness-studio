@@ -137,7 +137,7 @@ export const FAQS = [
   ['Are recordings available?', 'Recordings depend on your programme or membership.'],
   ['What happens if I miss a class?', 'Join another batch or watch the recording if your plan includes it.'],
   ['Can I change my batch?', 'Yes, subject to seats in the other batch.'],
-  ['How do payments work?', 'Online payments are not yet active on this demonstration site. No money is collected.'],
+  ['How do payments work?', 'Some programmes can be bought on their programme page through Razorpay. For others, send an enquiry.'],
   ['What is the refund policy?', 'See the Refund Policy linked in the footer. The demo text must be replaced before launch.'],
   ['Can I cancel my membership?', 'Yes. Cancellation takes effect at the end of the paid period (demonstration policy).'],
 ];

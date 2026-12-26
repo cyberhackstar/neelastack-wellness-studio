@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { environment } from '../environments/environment';
-import { ApiError, ClassSlot, Seats, SignUp, api, csvCell, setLogin } from './api';
+import { ApiError, ClassSlot, Purchase, Seats, SignUp, api, csvCell, setLogin } from './api';
 import { BRAND } from './brand';
 
 @Component({
@@ -19,10 +19,11 @@ export class Admin {
   protected readonly signedIn = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly tab = signal<'signups' | 'classes' | 'seats'>('signups');
+  protected readonly tab = signal<'signups' | 'classes' | 'seats' | 'payments'>('signups');
   protected readonly signUps = signal<SignUp[]>([]);
   protected readonly classes = signal<ClassSlot[]>([]);
   protected readonly seats = signal<Seats[]>([]);
+  protected readonly orders = signal<Purchase[]>([]);
   protected readonly search = signal('');
   protected readonly shown = computed(() => {
     const q = this.search().trim().toLowerCase();
@@ -52,18 +53,21 @@ export class Admin {
     setLogin('', '');
     this.signedIn.set(false);
     this.signUps.set([]);
+    this.orders.set([]);
   }
   protected refresh() { return this.run(() => this.load()); }
 
   private async load() {
-    const [signUps, classes, seats] = await Promise.all([
+    const [signUps, classes, seats, orders] = await Promise.all([
       api<SignUp[]>('GET', '/api/admin/registrations'),
       api<ClassSlot[]>('GET', '/api/classes'),
       api<Seats[]>('GET', '/api/admin/batches'),
+      api<Purchase[]>('GET', '/api/admin/orders'),
     ]);
     this.signUps.set(signUps);
     this.classes.set(classes);
     this.seats.set(seats);
+    this.orders.set(orders);
   }
 
   private async run(work: () => Promise<unknown>) {
