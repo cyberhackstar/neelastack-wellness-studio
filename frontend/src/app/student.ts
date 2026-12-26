@@ -25,7 +25,13 @@ export class Student {
   local=false;
   upcoming=computed(()=>this.data()?.bookings.filter(s=>!s.cancelled && Date.parse(s.starts)+s.minutes*60000>this.clock())??[]);
   history=computed(()=>this.data()?.bookings.filter(s=>!this.upcoming().includes(s))??[]);
-  options=computed(()=>this.data()?.dates.filter(s=>!this.upcoming().some(b=>b.id===s.id) && Date.parse(s.starts)>this.clock())
+  playing=signal(0);
+  play(id:number){return this.run(async()=>{
+    this.playing.set(0);
+    await student("play/"+id,this.key,{});
+    this.playing.set(id);
+  });}
+  options=computed(()=>this.data()?.dates.filter(s=>(!this.moving() || !!s.personal===!!this.upcoming().find(b=>b.id===this.moving())?.personal) && !this.upcoming().some(b=>b.id===s.id) && Date.parse(s.starts)>this.clock())
     .sort((a,b)=>Number(b.id===this.selected)-Number(a.id===this.selected))??[]);
   done=computed(()=>this.data()?.lessons.filter(s=>s.done).length??0);
   certificates=computed(()=>{
@@ -89,7 +95,7 @@ export class Student {
     await this.refresh();
   }); }
   private clear(){
-    this.key=''; sessionStorage.removeItem('studio-session'); this.data.set(null);
+    this.key=''; sessionStorage.removeItem('studio-session'); this.data.set(null); this.playing.set(0);
     this.requested.set(false); this.email=''; this.code=''; this.moving.set(undefined); this.cancelling.set(0);
   }
   logout(){return this.run(async()=>{

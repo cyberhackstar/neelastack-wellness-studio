@@ -17,7 +17,7 @@
     @for (s of upcoming(); track s.id) {
       <article>
         <div><p class="eyebrow">{{ s.state === 'waiting' ? 'Waitlist' : 'Confirmed' }}</p>
-          <h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
+          @if(s.personal){<small>Private invitation</small>}<h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
           @if (local) { <small>Your time · {{ localTime(s.starts) }}</small> }
         </div>
         <div class="tools">
@@ -36,18 +36,18 @@
         </div>
       </article>
     } @empty { <p>Choose your next class below.</p> }
-    <h2 id="available" tabindex="-1">Free live classes</h2>
+    <h2 id="available" tabindex="-1">Available sessions</h2>
     @if (moving()) {
       <p>Choose a new time. Your current place stays reserved until the switch succeeds.
         <button class="link" (click)="moving.set(undefined)">Stop rescheduling</button></p>
     }
     @for (s of options(); track s.id) {
       <article [class.selected]="selected===s.id">
-        <div><h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
+        <div>@if(s.personal){<small>Private invitation</small>}<h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
           @if (local) { <small>Your time · {{ localTime(s.starts) }}</small> }
           <p>{{ s.available }} seats left · {{ s.waiting }} waiting</p></div>
         <button class="btn" [disabled]="busy() || (!!moving() && !s.available)" (click)="book(s)">
-          {{ moving() ? (s.available ? 'Move here' : 'Class full') : s.available ? 'Reserve free' : 'Join waitlist' }}
+          {{ moving() ? (s.available ? 'Move here' : 'Class full') : s.available ? (s.personal ? 'Accept invitation' : 'Reserve free') : 'Join waitlist' }}
         </button>
       </article>
     } @empty { <p>No other dates are available. <a class="link" routerLink="/" fragment="classes">See the weekly timetable</a></p> }
@@ -55,7 +55,12 @@
     @if (me.lessons.length) { <p>{{ done() }} of {{ me.lessons.length }} completed</p> }
     @for (l of me.lessons; track l.id) {
       <article><div><small>{{ l.name }}</small><h3>{{ l.title }}</h3></div>
-        <div class="tools"><a class="link" [href]="l.url" target="_blank" rel="noreferrer">Watch lesson</a>
+        <div class="tools">@if(l.url.startsWith('private:')){
+          @if(playing()===l.id){
+            <video controls playsinline preload="metadata" style="max-width:100%;width:36rem" [src]="'/api/media/'+l.id" (error)="note.set('Playback unavailable. Reopen the lesson or contact the studio.')"></video>
+            <button class="link" (click)="playing.set(0)">Close video</button>
+          } @else { <button class="link" (click)="play(l.id)" [disabled]="busy()">Play private video</button> }
+        } @else {<a class="link" [href]="l.url" target="_blank" rel="noreferrer">Watch lesson</a>}
         @if (l.done) { <span>Completed</span> } @else { <button class="btn" [disabled]="busy()" (click)="complete(l.id)">Mark complete</button> }</div>
       </article>
     } @empty { <p>Published lessons appear here after payment. <a class="link" routerLink="/" fragment="programmes">Explore programmes</a></p> }

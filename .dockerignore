@@ -6,3 +6,5 @@
 **/.angular
 **/dist
 frontend/screenshots
+
+private-media/

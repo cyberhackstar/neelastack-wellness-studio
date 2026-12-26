@@ -3,6 +3,7 @@ import { ApiError, api } from './api';
 import { CLASSES } from './brand';
 
 export interface Session {
+  personal?:boolean; invited?:string;
   id:number; title:string; starts:string; minutes:number; capacity:number; available:number;
   waiting:number; cancelled:boolean; meeting?:string; state?:string;
 }

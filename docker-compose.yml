@@ -13,6 +13,8 @@ services:
       retries: 12
     restart: unless-stopped
   backend:
+    volumes:
+      - ${MEDIA_DIRECTORY:-./private-media}:/media:ro
     build:
       context: .
       dockerfile: deploy/api.Dockerfile

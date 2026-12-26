@@ -44,7 +44,7 @@ class PracticeTest {
     }
 
     long publish(int hours) {
-        api.publish(new PracticeController.Event("Flow",Instant.now().plusSeconds(hours*3600),45,1,"https://meet.google.com/abc-defg-hij"));
+        api.publish(new PracticeController.Event("Flow",Instant.now().plusSeconds(hours*3600),45,1,"https://meet.google.com/abc-defg-hij",null));
         return db.queryForObject("select max(id) from practice", Long.class);
     }
 
@@ -92,5 +92,35 @@ class PracticeTest {
             assertTrue(api.dashboard(next).toString().contains("cancelled=true"));
             assertEquals(1,api.dates().size());
         }
+    }
+
+    @Test void onlyInvitedStudentCanBookAndTeacherCannotOverlap() {
+        for(String key:List.of("a","b")) db.update("insert into student_session values (?,?,now()+interval '1 hour')",
+            StudentAccess.hash(key),key+"@example.com");
+        api.publish(new PracticeController.Event("Coaching",Instant.now().plusSeconds(7200),60,8,
+            "https://meet.google.com/abc-defg-hij","a@example.com"));
+        long id=db.queryForObject("select max(id) from practice", Long.class);
+        assertTrue(api.dates().isEmpty());
+        assertFalse(api.dashboard("b").toString().contains("Coaching"));
+        assertTrue(api.dashboard("a").toString().contains("Coaching"));
+        assertThrows(ResponseStatusException.class,()->api.book("b",new PracticeController.Booking(id,null)));
+        assertThrows(ResponseStatusException.class,()->publish(2));
+        assertEquals("booked",api.book("a",new PracticeController.Booking(id,null)).get("state"));
+    }
+
+    @Test void playbackRechecksMembership(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        var media=new PrivateMedia(access,db,dir.toString());
+        java.nio.file.Files.writeString(dir.resolve("sample.mp4"),"sample");
+        String email="video@example.com";
+        db.update("insert into student_session values (?,?,now()+interval '1 hour')",StudentAccess.hash("token"),email);
+        api.lesson(new PracticeController.Lesson("mindful-reset","Private","private:sample.mp4"));
+        long id=db.queryForObject("SELECT id FROM lesson",Long.class);
+        assertThrows(ResponseStatusException.class,()->media.ticket("token",id));
+        var pass=new PracticeController.Pass(email,"Signature",java.time.LocalDate.now().plusDays(2));
+        api.grant(pass);
+        String secret=media.ticket("token",id).getHeaders().getFirst("Set-Cookie").split(";")[0].split("=")[1];
+        assertTrue(media.video(secret,id).getBody().exists());
+        api.revoke(pass);
+        assertThrows(ResponseStatusException.class,()->media.video(secret,id));
     }
 }

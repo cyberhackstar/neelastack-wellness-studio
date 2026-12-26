@@ -19,33 +19,40 @@ class PracticeController {
 
     record Event(@NotBlank @Size(max=80) String title, @NotNull @Future Instant starts,
                  @Min(10) @Max(240) int minutes, @Min(1) @Max(500) int capacity,
-                 @NotNull @Size(max=500) @Pattern(regexp="https://(meet[.]google[.]com|([a-z0-9-]+[.])?zoom[.]us)/[^\\s]+") String meeting) {}
+                 @NotNull @Size(max=500) @Pattern(regexp="https://(meet[.]google[.]com|([a-z0-9-]+[.])?zoom[.]us)/[^\\s]+") String meeting, @Email @Size(max=160) String invited) {}
     record Booking(long id, Long replace) {}
 
     @PostMapping("/admin/practice")
     @ResponseStatus(NO_CONTENT)
+    @Transactional
     void publish(@Valid @RequestBody Event event) {
-        if (db.update("""
-            INSERT INTO practice(title,starts,minutes,capacity,meeting)
-            VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING
-            """,event.title().strip(),java.sql.Timestamp.from(event.starts()),event.minutes(),event.capacity(),event.meeting())==0)
-            throw new ResponseStatusException(CONFLICT);
+        String email=event.invited()==null || event.invited().isBlank()?null:event.invited().toLowerCase(Locale.ROOT);
+        db.execute("LOCK TABLE practice IN SHARE ROW EXCLUSIVE MODE");
+        var start=java.sql.Timestamp.from(event.starts());
+        if (db.queryForObject("""
+            SELECT count(*) FROM practice WHERE NOT cancelled AND
+            (starts,minutes*interval '1 minute') OVERLAPS (?::timestamptz,?*interval '1 minute')
+            """,Integer.class,start,event.minutes())>0) throw new ResponseStatusException(CONFLICT);
+        db.update("INSERT INTO practice(title,starts,minutes,capacity,meeting,invited) VALUES (?,?,?,?,?,?)",
+            event.title().strip(),start,event.minutes(),email==null?event.capacity():1,event.meeting(),email);
+        if(email!=null) db.update("INSERT INTO studio_mail(email,subject,message) VALUES (?,?,?)",email,
+            "Private appointment invitation","Sign in to your student space to reserve your private time. This is an invitation, not a confirmed booking.");
     }
 
     private static final String LIST = """
-        SELECT p.id,p.title,p.starts,p.minutes,p.capacity,p.cancelled,
+        SELECT p.id,p.title,p.starts,p.minutes,p.capacity,p.cancelled,p.invited IS NOT NULL AS personal,
           p.capacity-(SELECT count(*) FROM reservation r WHERE r.practice_id=p.id AND r.state IN ('booked','attended')) AS available,
           (SELECT count(*) FROM reservation r WHERE r.practice_id=p.id AND r.state='waiting') AS waiting
         """;
 
     @GetMapping("/practice")
     List<Map<String,Object>> dates() {
-        return db.queryForList(LIST+" FROM practice p WHERE NOT cancelled AND starts>now() ORDER BY starts LIMIT 200");
+        return db.queryForList(LIST+" FROM practice p WHERE invited IS NULL AND NOT cancelled AND starts>now() ORDER BY starts LIMIT 200");
     }
 
     @GetMapping("/admin/practice")
     Map<String,Object> roster() {
-        return Map.of("passes",db.queryForList("SELECT email,plan,until_date::text AS expiry FROM studio_pass ORDER BY until_date"),"dates",db.queryForList(LIST+",meeting FROM practice p ORDER BY starts DESC"),
+        return Map.of("passes",db.queryForList("SELECT email,plan,until_date::text AS expiry FROM studio_pass ORDER BY until_date"),"dates",db.queryForList(LIST+",meeting,invited FROM practice p ORDER BY starts DESC"),
             "roster",db.queryForList("SELECT id,practice_id AS event,email,state FROM reservation WHERE state<>'cancelled' ORDER BY id"),
             "lessons",db.queryForList("SELECT * FROM lesson ORDER BY id"),
             "failed",db.queryForObject("SELECT count(*) FROM studio_mail WHERE attempts>=5",Integer.class));
@@ -57,8 +64,8 @@ class PracticeController {
         return Map.of("pass",db.queryForList("""
                 SELECT plan,until_date::text AS expiry FROM studio_pass
                 WHERE email=? AND until_date>=(now() AT TIME ZONE 'Asia/Kolkata')::date
-                """,email).stream().findFirst().orElse(Map.of()),"email",email,"dates",dates(),"bookings",db.queryForList("""
-            SELECT p.id,p.title,p.starts,p.minutes,r.state,p.cancelled,
+                """,email).stream().findFirst().orElse(Map.of()),"email",email,"dates",db.queryForList(LIST+" FROM practice p WHERE (invited IS NULL OR invited=?) AND NOT cancelled AND starts>now() ORDER BY invited NULLS LAST,starts LIMIT 200",email),"bookings",db.queryForList("""
+            SELECT p.id,p.title,p.starts,p.minutes,r.state,p.cancelled,p.invited IS NOT NULL AS personal,
               CASE WHEN r.state IN ('booked','attended') AND NOT p.cancelled
                 AND now() BETWEEN p.starts-interval '15 minutes' AND p.starts+p.minutes*interval '1 minute'
                 THEN p.meeting END AS meeting
@@ -95,7 +102,7 @@ class PracticeController {
         long old=input.replace()==null ? id : input.replace();
         // Lock account first, then both classes in ascending order, including during a move.
         db.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))",email);
-        if (db.queryForList("SELECT id FROM practice WHERE id IN (?,?) AND NOT cancelled AND starts>clock_timestamp() ORDER BY id FOR UPDATE",old,id)
+        if (db.queryForList("SELECT id FROM practice WHERE id IN (?,?) AND (invited IS NULL OR invited=?) AND NOT cancelled AND starts>clock_timestamp() ORDER BY id FOR UPDATE",old,id,email)
                 .size()!=(old==id?1:2)) throw new ResponseStatusException(CONFLICT);
         if (db.queryForObject("""
             SELECT count(*) FROM reservation r JOIN practice p ON p.id=r.practice_id JOIN practice target ON target.id=?
@@ -107,6 +114,8 @@ class PracticeController {
             FROM practice WHERE id=? AND starts>clock_timestamp()
             """,Boolean.class,id,id));
         if (old!=id) {
+            if (db.queryForObject("SELECT count(DISTINCT (invited IS NULL)) FROM practice WHERE id IN (?,?)",Integer.class,old,id)>1)
+                throw new ResponseStatusException(CONFLICT);
             if (full) throw new ResponseStatusException(CONFLICT);
             release(old,email);
         }
@@ -159,7 +168,7 @@ class PracticeController {
     }
 
     record Lesson(@NotBlank @Size(max=60) String slug,@NotBlank @Size(max=100) String title,
-        @NotNull @Size(max=500) @Pattern(regexp="https://(vimeo[.]com|www[.]youtube[.]com|youtu[.]be)/[^\\s]+") String url) {}
+        @NotNull @Size(max=500) @Pattern(regexp="private:[A-Za-z0-9_-]{1,120}[.]mp4|https://(vimeo[.]com|www[.]youtube[.]com|youtu[.]be)/[^\\s]+") String url) {}
 
     @PostMapping("/admin/lesson")
     @ResponseStatus(NO_CONTENT)

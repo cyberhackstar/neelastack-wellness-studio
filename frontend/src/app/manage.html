@@ -9,15 +9,16 @@
         <label>Class name<input name="title" [(ngModel)]="event.title" maxlength="80" required /></label>
         <label>Date and time in India<input name="starts" type="datetime-local" [(ngModel)]="event.starts" required /></label>
         <label>Minutes<input type="number" name="minutes" min="10" max="240" [(ngModel)]="event.minutes" required /></label>
-        <label>Capacity<input type="number" name="capacity" min="1" max="500" [(ngModel)]="event.capacity" required /></label>
+        <label>Private invitation email (leave empty for public)<input type="email" [(ngModel)]="event.invited" name="invited" /></label>
+        <label>Capacity<input type="number" name="capacity" [disabled]="!!event.invited" min="1" max="500" [(ngModel)]="event.capacity" required /></label>
         <label>Private Google Meet or Zoom URL<input type="url" name="meeting" [(ngModel)]="event.meeting" required /></label>
-        <button class="btn" [disabled]="busy()">Publish free class</button>
+        <button class="btn" [disabled]="busy()">{{ event.invited ? 'Invite one student' : 'Publish free class' }}</button>
       </form>
     }
     <button class="link" (click)="reload()">Refresh roster</button>
     @for(s of data.dates;track s.id) {
       <details>
-        <summary>{{ when(s.starts) }} · {{ s.title }} · {{ s.cancelled ? 'Cancelled' : (s.capacity-s.available)+' / '+s.capacity+' seats · '+s.waiting+' waiting' }}</summary>
+        <summary>{{ when(s.starts) }} · {{ s.title }} @if(s.invited){ · Private · {{ s.invited }} } · {{ s.cancelled ? 'Cancelled' : (s.capacity-s.available)+' / '+s.capacity+' seats · '+s.waiting+' waiting' }}</summary>
         @if(live && !s.cancelled) {
           <a class="link" [href]="s.meeting" target="_blank" rel="noreferrer">Open meeting</a>
           @if(future(s)) {
@@ -62,7 +63,7 @@
           <option value="yoga-foundations">Yoga Foundations</option><option value="move-with-ease">Move With Ease</option>
           <option value="mindful-reset">The Mindful Reset</option></select></label>
         <label>Lesson title<input name="lesson" [(ngModel)]="lesson.title" required maxlength="100" /></label>
-        <label>Vimeo or YouTube URL<input type="url" name="url" [(ngModel)]="lesson.url" required /></label>
+        <label>YouTube, Vimeo or private:filename.mp4<input type="text" name="url" [(ngModel)]="lesson.url" required /></label>
         <button class="btn" [disabled]="busy()">Publish lesson</button>
       </form>
       @for(l of data.lessons;track l.id){
