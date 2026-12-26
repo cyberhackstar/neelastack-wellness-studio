@@ -40,6 +40,10 @@ public class RegistrationService {
         }
         String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
         Registration saved=registrations.save(new Registration(r.kind(), offer, batch, r.name().strip(), phone, email));
+        db.update("UPDATE registration SET source=?,campaign=? WHERE id=?",StudioGrowth.tag(r.source()),StudioGrowth.tag(r.campaign()),saved.getId());
+        if(email!=null && !challenge && Boolean.TRUE.equals(r.followup())){
+            db.update("UPDATE registration SET followup_at=now()+interval '24 hours' WHERE id=? AND (SELECT interest FROM studio_automation)",saved.getId());
+        }
         if(email!=null && challenge && Boolean.TRUE.equals(r.followup())){
             db.update("""
               UPDATE registration SET followup_at=greatest(now(),coalesce(

@@ -20,11 +20,11 @@ class StudioAutomation {
                      Razorpay gateway,PaymentReview review,StudioProfile profile){
         this.site=site;this.db=db;this.access=access;this.gateway=gateway;this.review=review;this.profile=profile;
     }
-    record Options(boolean recovery,boolean challenge){}
+    record Options(boolean recovery,boolean challenge,boolean interest){}
     @GetMapping("/api/followups")
     Options options(){
-        return db.queryForObject("SELECT recovery,challenge FROM studio_automation",
-            (rs,n)->new Options(rs.getBoolean(1),rs.getBoolean(2)));
+        return db.queryForObject("SELECT recovery,challenge,interest FROM studio_automation",
+            (rs,n)->new Options(rs.getBoolean(1),rs.getBoolean(2),rs.getBoolean(3)));
     }
     @GetMapping("/api/admin/followups")
     Map<String,Object> status(){
@@ -39,10 +39,11 @@ class StudioAutomation {
     @ResponseStatus(NO_CONTENT)
     @org.springframework.transaction.annotation.Transactional
     void configure(@RequestBody Options input){
-        if((input.challenge() || input.recovery()) && !ready())throw new ResponseStatusException(CONFLICT);
-        db.update("UPDATE studio_automation SET recovery=?,challenge=?",input.recovery(),input.challenge());
+        if((input.challenge() || input.recovery() || input.interest()) && !ready())throw new ResponseStatusException(CONFLICT);
+        db.update("UPDATE studio_automation SET recovery=?,challenge=?,interest=?",input.recovery(),input.challenge(),input.interest());
         if(!input.recovery())db.update("UPDATE payment_order SET followup_at=NULL WHERE followup_at IS NOT NULL");
-        if(!input.challenge())db.update("UPDATE registration SET followup_at=NULL WHERE followup_at IS NOT NULL");
+        if(!input.challenge())db.update("UPDATE registration SET followup_at=NULL WHERE kind='challenge' AND followup_at IS NOT NULL");
+        if(!input.interest())db.update("UPDATE registration SET followup_at=NULL WHERE kind='interest' AND followup_at IS NOT NULL");
     }
     @PostMapping("/api/student/stop-followups")
     @ResponseStatus(NO_CONTENT)
@@ -75,6 +76,10 @@ class StudioAutomation {
                 String title=cart?"Your unfinished checkout":"Your next practice";
                 String body=cart?"Your checkout is still pending. Check your order before continuing. If already debited, contact the studio before retrying. "+site+"/student-login/":
                     "Thank you for joining the challenge. Explore classes and membership options at "+site+"/#membership";
+                if(kind.equals("interest")){
+                    title="Following up on your yoga enquiry";
+                    body="Thank you for your interest. Explore the studio programmes and choose a practice here "+site+"/#programmes";
+                }
                 // Claim once after the provider read. Ambiguous SMTP outcomes require operator review.
                 if(db.update("""
                     INSERT INTO followup_attempt(kind,source_id) SELECT kind,source_id FROM eligible_followups

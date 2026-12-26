@@ -80,7 +80,7 @@
     }
     @if((rewards ? me.referral : undefined); as ref){
       <h2>{{tr('Practise together','साथ अभ्यास करें')}}</h2>
-      <p>{{ref.conversions}} referred buyers. The introductory lesson library unlocks while three distinct referred accounts have fully paid programme purchases.</p>
+      <p>{{ref.conversions}} referred buyers. The introductory lesson library unlocks while {{ref.target}} distinct referred accounts have fully paid programme purchases.</p>
       <label>{{tr('Your referral link','आपका रेफ़रल लिंक')}}<input readonly [value]="referralUrl(ref.code)" (click)="$any($event.target).select()"></label>
     }
     @if(me.invoices?.length){<h2>{{tr('Invoices','बिल')}}</h2>}

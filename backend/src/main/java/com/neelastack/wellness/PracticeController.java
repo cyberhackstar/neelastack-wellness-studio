@@ -67,7 +67,7 @@ class PracticeController {
     Map<String,Object> dashboard(@RequestHeader("X-Student") String key) {
         String email = access.student(key);
         db.update("INSERT INTO referral(email) SELECT ? WHERE EXISTS(SELECT 1 FROM studio_profile WHERE settings->>'rewards'='yes') ON CONFLICT DO NOTHING",email);
-        return Map.of("referral",db.queryForList("SELECT code,coalesce(conversions,0) conversions FROM referral LEFT JOIN referrals USING(email) WHERE email=?",email).stream().findFirst().orElse(Map.of()),
+        return Map.of("referral",db.queryForList("SELECT code,(SELECT reward_target FROM studio_automation) AS target,coalesce(conversions,0) conversions FROM referral LEFT JOIN referrals USING(email) WHERE email=?",email).stream().findFirst().orElse(Map.of()),
             "invoices",db.queryForList("SELECT i.*,coalesce((SELECT sum(amount) FROM settled_refund r WHERE r.payment_id=i.payment_id),0) refunded FROM invoice i WHERE email=? ORDER BY id DESC",email),
             "reminders",whatsapp.preference(email),"billing",memberships.info(email),"pass",db.queryForList("""
                 SELECT plan,expiry::text AS expiry FROM current_members WHERE email=? ORDER BY expiry DESC LIMIT 1

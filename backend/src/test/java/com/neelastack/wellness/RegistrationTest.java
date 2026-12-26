@@ -24,6 +24,36 @@ import org.springframework.web.server.ResponseStatusException;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"ADMIN_PASSWORD=test-only", "app.rate-limit-per-minute=1000"})
 class RegistrationTest {
+    @Autowired StudioGrowth growth;
+    @Test @org.springframework.transaction.annotation.Transactional
+    void interestConsentAttributionAndSuppression(){
+        jdbc.update("UPDATE studio_automation SET interest=true");
+        for(int i=0;i<2;i++)service.register(new RegistrationRequest("interest","Yoga",null,"Student",
+            "+91912345678"+i,"ask"+i+"@example.invalid",true,i==1,"Instagram","morning"));
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM registration WHERE followup_at IS NOT NULL",Integer.class));
+        jdbc.update("UPDATE registration SET followup_at=now() WHERE followup_at IS NOT NULL");
+        String q="SELECT count(*) FROM eligible_followups WHERE kind='interest'";
+        assertEquals(1,jdbc.queryForObject(q,Integer.class));
+        jdbc.update("INSERT INTO followup_stop(email) VALUES('ask1@example.invalid')");
+        assertEquals(0,jdbc.queryForObject(q,Integer.class));
+        assertTrue(growth.growth().get("campaigns").toString().contains("registrations=2"));
+    }
+
+    @Test @org.springframework.transaction.annotation.Transactional
+    void publishedCampaignRespectsDatesAndCoupon(){
+        var now=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        growth.offer(new StudioGrowth.Offer("RESET",15,now,now));
+        var active=new StudioGrowth.Promotion("launch","Try yoga","Small group","mindful-reset","RESET",now,now,true);
+        growth.save(active);
+        assertTrue(growth.published().stream().anyMatch(r->"launch".equals(r.get("tag"))));
+        growth.save(new StudioGrowth.Promotion("launch","Try yoga","","mindful-reset","RESET",now,now,false));
+        assertTrue(growth.published().stream().noneMatch(r->"launch".equals(r.get("tag"))));
+        assertThrows(ResponseStatusException.class,()->growth.save(new StudioGrowth.Promotion("late","Try yoga","","mindful-reset","RESET",now,now.plusDays(1),true)));
+        assertThrows(ResponseStatusException.class,()->growth.target(0));
+        growth.save(active); growth.remove("RESET");
+        assertTrue(growth.published().stream().noneMatch(r->"launch".equals(r.get("tag"))));
+    }
+
     @Autowired RegistrationService service;
     @Autowired RegistrationRepository registrations;
     @Autowired JdbcTemplate jdbc;

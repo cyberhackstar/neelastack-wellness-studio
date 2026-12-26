@@ -17,7 +17,7 @@ export interface Roster {
 }
 export interface Dashboard {
   invoices?:{id:number;issuer:string;item:string;payment_id:string;amount:number;refunded:number;issued:string}[];
-  referral?:{code:string;conversions:number};
+  referral?:{code:string;conversions:number;target:number};
   reminders?:{enabled:boolean;choice:{phone?:string;confirmed?:boolean}};
   billing?:{
     stopped?:boolean;credits?:number; frozen?:{plan:string;since:string}[];

@@ -136,6 +136,8 @@ class PaymentTest {
         assertEquals(1,jdbc.queryForObject(query,Integer.class));
         jdbc.update("INSERT INTO settled_refund(refund_id,payment_id,amount) VALUES('rfnd_1','pay_r1',79900)");
         assertEquals(0,jdbc.queryForObject(query,Integer.class));
+        jdbc.update("UPDATE studio_automation SET reward_target=2");
+        assertEquals(1,jdbc.queryForObject(query,Integer.class));
     }
 
     @Test void recoveryUsesExistingOrderAndChecksProviderFirst() throws Exception {
