@@ -25,7 +25,7 @@ class StudioProfile {
         if(value==null || value.isBlank() || value.indexOf(0)>=0) return false;
         if(key.matches("forest|ivory|terra")) return value.matches("#[0-9A-Fa-f]{6}");
         if(key.matches("privacy|terms|refunds|wellness")) return value.length()<=4000;
-        if(key.equals("published")) return value.equals("yes");
+        if(key.equals("published") || key.equals("rewards")) return value.equals("yes");
         if(key.equals("start")){
             try {return LocalDate.parse(value).getYear()>=2026 && value.length()==10;}
             catch(DateTimeException e){return false;}

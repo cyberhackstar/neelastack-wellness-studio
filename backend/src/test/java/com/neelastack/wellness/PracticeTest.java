@@ -24,8 +24,12 @@ class PracticeTest {
         access.code(request);
         assertThrows(ResponseStatusException.class,()->access.code(request));
         var sent=ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mail).send(sent.capture());
-        var code=sent.getValue().getText().substring(13,19);
+        // Scheduled receipts and reminders can run concurrently with this login.
+        verify(mail,org.mockito.Mockito.atLeastOnce()).send(sent.capture());
+        var loginMessages=sent.getAllValues().stream().filter(m->"Your studio sign-in code".equals(m.getSubject())
+                && java.util.Arrays.equals(m.getTo(),new String[]{address})).toList();
+        assertEquals(1,loginMessages.size());
+        var code=loginMessages.getFirst().getText().substring(13,19);
         var login=new StudentAccess.Login(address,code);
         assertThrows(ResponseStatusException.class,()->access.verify(new StudentAccess.Login(address,"000000")));
         String key=access.verify(login).get("key");

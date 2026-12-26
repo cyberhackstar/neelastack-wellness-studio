@@ -68,7 +68,7 @@
     @for(course of certificates();track course.slug){
       <button class="link" (click)="print(course.name)">Print completion certificate · {{ course.name }}</button>
     }
-    @if(me.referral; as ref){
+    @if((rewards ? me.referral : undefined); as ref){
       <h2>Practise together</h2>
       <p>{{ref.conversions}} referred buyers. The introductory lesson library unlocks while three distinct referred accounts have fully paid programme purchases.</p>
       <label>Your referral link<input readonly [value]="referralUrl(ref.code)" (click)="$any($event.target).select()"></label>

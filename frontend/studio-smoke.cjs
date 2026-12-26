@@ -21,7 +21,7 @@ async function check(){
     await button('Brand & website').click();
     await page.getByLabel('Studio name',{exact:true}).fill('Jaipur Studio');
     await page.getByLabel('Headline',{exact:true}).fill('Room to move');
-    await page.locator('input[name="price_move-with-ease"]').evaluate(el=>el.closest('details').open=true);
+    await page.locator('summary').filter({hasText:'Move With Ease'}).first().click();
     await page.locator('input[name="price_move-with-ease"]').fill('1699');
     await button('Publish settings').click();
     await page.getByText(/Published. Open the website/).waitFor();

@@ -1,3 +1,4 @@
+import { identity } from './identity';
 import { Component, afterNextRender, computed, inject, signal, DestroyRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -41,6 +42,7 @@ export class Student {
       return group.every(l=>l.done)?[group[0]]:[];
     });
   });
+  rewards=identity.fields['rewards']==='yes';
   invoice=signal(0);
   referralUrl(code:string){return location.origin+'/?ref='+code;}
   printInvoice(id:number){

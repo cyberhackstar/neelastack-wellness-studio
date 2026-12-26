@@ -71,6 +71,10 @@ def main():
     env={k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR")}
     config=json.loads(subprocess.check_output(cmd+["config","--format","json"],env=env))
     port=validate(config,args.stage)
+    media=Path(next(m["source"] for m in config["services"]["backend"]["volumes"] if m["target"]=="/media")).resolve()
+    if args.studio:
+        require(media!=Path("/") and media!=(Path.cwd()/"private-media").resolve(), "Use a dedicated media folder for this client")
+        require(media.name==project,"Name the media folder "+project+" to keep client and stage separate")
     print("Validated",args.stage,"on loopback port",port)
     if not args.apply:
         return

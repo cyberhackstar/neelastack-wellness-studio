@@ -84,7 +84,7 @@ public class PaymentController {
         String orderId = razorpay.createOrder(price);
         if (!orderId.matches("order_[a-zA-Z0-9]{1,30}")) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
-        db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone,email,source,campaign,coupon,label,referrer) VALUES (?,?,?,?,?,?,?,?,?,(SELECT name FROM product WHERE slug=?),(SELECT code FROM referral WHERE code=? AND email<>lower(?)))")
+        db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone,email,source,campaign,coupon,label,referrer) VALUES (?,?,?,?,?,?,?,?,?,(SELECT name FROM product WHERE slug=?),(SELECT code FROM referral WHERE code=? AND email<>lower(?) AND EXISTS(SELECT 1 FROM studio_profile WHERE settings->>'rewards'='yes')))")
                 .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""),email,StudioGrowth.tag(r.source()),StudioGrowth.tag(r.campaign()),r.coupon(),r.slug(),r.referrer(),email)
                 .update();
         return Map.of("keyId", razorpay.keyId(), "orderId", orderId, "amount", price);

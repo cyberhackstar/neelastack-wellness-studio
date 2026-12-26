@@ -29,6 +29,7 @@ export class Settings {
     forest:'#263f35',terra:'#8f5238',ivory:'#faf8f3',start:BRAND.challenge.start,minutes:String(BRAND.challenge.minutes),
     am:'07:00',pm:'18:30',...identity.fields
   };
+  rewards=this.fields['rewards']==='yes';
   published=this.fields['published']==='yes';
   sections=[
     {name:'Studio identity',inputs:[['name','Wordmark'],['fullName','Studio name'],['instructor','Instructor name'],['tagline','Tagline'],['languages','Teaching languages'],['headline','Headline'],['emphasis','Italic line']]},
@@ -61,6 +62,7 @@ export class Settings {
     this.busy.set(true);
     try{
       const fields=Object.fromEntries(Object.entries(this.fields).map(([k,v])=>[k,String(v??'').trim()]).filter(([,v])=>v));
+      if(this.rewards) fields['rewards']='yes';else delete fields['rewards'];
       if(this.published) fields['published']='yes';else delete fields['published'];
       const result=await api<Profile>('PUT','/api/admin/profile',{revision:identity.revision,fields});
       Object.assign(identity,result);
