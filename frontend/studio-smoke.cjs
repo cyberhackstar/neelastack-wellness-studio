@@ -38,6 +38,23 @@ async function check(){
     assert.doesNotMatch(await publicDates.text(),/Personal flow|member@example|abc-defg/);
     await page.goto(base+'/');
     await page.locator('.notice').filter({hasText:'Morning workshop'}).waitFor();
+    await page.goto(base+'/student-login/',{waitUntil:'networkidle'});
+    await page.getByLabel('Email address',{exact:true}).fill('member@example.invalid');
+    await button('Email my code').click();
+    const code=page.getByLabel('Six-digit code');
+    await code.waitFor();
+    await code.fill(require('node:fs').readFileSync(process.env.RUNNER_TEMP+'/inbox/code','utf8'));
+    await button('Sign in').click();
+    const invitation=page.locator('article').filter({hasText:'Personal flow'});
+    await invitation.getByRole('button',{name:'Accept invitation'}).click();
+    await invitation.getByText('Confirmed',{exact:true}).waitFor();
+    await page.reload({waitUntil:'networkidle'});
+    await invitation.getByText('Confirmed',{exact:true}).waitFor();
+    assert.equal(await invitation.locator('a[href*="meet.google.com"]').count(),0);
+    await button('Sign out').click();
+    await button('Email my code').waitFor();
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('studio-session')===null),true);
+    console.log('STARTTLS email login, private reservation, reload and sign-out passed');
     assert.deepEqual(errors,[]);
     console.log('Instructor publishing and private scheduling passed');
   }finally{await browser.close();}

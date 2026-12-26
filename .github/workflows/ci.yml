@@ -69,6 +69,16 @@ jobs:
           if python3 deploy/release.py uat "$tmp"; then exit 1; fi
       - run: docker compose build --build-arg JAR_STAGE=verified backend
       - run: docker compose build web
+      - name: Prepare isolated STARTTLS mailbox
+        run: |
+          mkdir "$RUNNER_TEMP/cert" "$RUNNER_TEMP/inbox"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=mailbox -addext subjectAltName=DNS:mailbox \
+            -keyout "$RUNNER_TEMP/cert/server.key" -out "$RUNNER_TEMP/cert/server.crt"
+          keytool -importcert -noprompt -alias mailbox -file "$RUNNER_TEMP/cert/server.crt" \
+            -keystore "$RUNNER_TEMP/test.p12" -storepass changeit
+          chmod 644 "$RUNNER_TEMP/test.p12"
+          echo "COMPOSE_FILE=docker-compose.yml:ci/mail.yml" >> "$GITHUB_ENV"
+      - run: docker compose build mailbox
       - run: docker compose up -d --no-build
       - name: Smoke test through nginx
         run: |
@@ -87,5 +97,10 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-save playwright-core@1.55.0
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node frontend/studio-smoke.cjs
+      - name: Restore a backup and verify the private reservation
+        run: |
+          docker compose exec -T db createdb -U wellness restore_check
+          docker compose exec -T db pg_dump -U wellness -Fc wellness | docker compose exec -T db pg_restore --exit-on-error -U wellness -d restore_check
+          docker compose exec -T db psql -U wellness -d restore_check -Atc "SELECT count(*) FROM reservation r JOIN practice p ON p.id=r.practice_id WHERE p.invited=r.email AND r.email='member@example.invalid' AND r.state='booked' AND p.title='Personal flow'" | grep -x 1
       - if: failure()
         run: docker compose logs
