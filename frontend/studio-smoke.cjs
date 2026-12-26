@@ -147,6 +147,8 @@ async function check(){
     assert.equal((await range.body()).length,16);
     assert.equal((await page.request.put(base+'/api/student/lessons/'+lesson.id,{headers:student,data:{seconds:18}})).status(),204);
     assert.equal((await dash()).lessons[0].seconds,18);
+    await button('Stop optional email follow-ups').click();
+    await page.getByText('Optional email follow-ups are off.',{exact:true}).waitFor();
     await button('Sign out').click();
     await button('Email my code').waitFor();
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('studio-session')===null),true);

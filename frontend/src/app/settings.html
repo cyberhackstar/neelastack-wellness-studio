@@ -44,6 +44,16 @@
 <p role="status">{{note()}}</p>
 <a class="link" href="/" target="_blank" rel="noopener">View website ↗</a>
 </form>
+<details><summary>Automatic email follow-ups</summary>
+@if(delivery();as d){
+  <p>Only new registrations and checkouts with explicit permission qualify. Disabling a reminder cancels outstanding schedules.</p>
+  @if(!d.ready){<p>Configure an HTTPS site address and outgoing mail before enabling.</p>}
+  <label><input style="width:auto" type="checkbox" [(ngModel)]="d.options.recovery" [disabled]="!d.ready && !d.options.recovery"> One unfinished checkout reminder after two hours</label>
+  <label><input style="width:auto" type="checkbox" [(ngModel)]="d.options.challenge" [disabled]="!d.ready && !d.options.challenge"> One membership invitation 14 days after challenge start or registration, whichever is later</label>
+  <button class="btn" (click)="deliverySettings(true)">Save follow-up settings</button>
+  <p>{{d.stats.due}} due for review · {{d.stats.sent}} sent to mail server · {{d.stats.uncertain}} uncertain</p>
+}
+<p role="status">{{deliveryNote()}}</p></details>
 @if(stats(); as data){
 <details><summary>Discounts and campaign performance</summary>
 <form (ngSubmit)="growth('POST')" ngNativeValidate>

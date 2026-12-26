@@ -4,10 +4,10 @@ import { environment } from '../environments/environment';
 import { ApiError, Order, Product, api } from './api';
 import { BRAND, inr } from './brand';
 
-interface Result { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
+export interface Result { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
 type Checkout = new (options: Record<string, unknown>) => { open(): void };
 
-function loadCheckout(): Promise<Checkout> {
+export function loadCheckout(): Promise<Checkout> {
   const w = window as unknown as { Razorpay?: Checkout };
   if (w.Razorpay) return Promise.resolve(w.Razorpay);
   return new Promise((resolve, reject) => {
@@ -49,6 +49,9 @@ function loadCheckout(): Promise<Checkout> {
                 <button type="button" class="link" (click)="apply()" [disabled]="busy()">Apply discount</button>
                 @if(quoted()!==null){<p>Revised price ₹{{(quoted()!/100).toFixed(2)}}</p>}
               }}
+            @if(reminder()){
+              <label class="check"><input type="checkbox" formControlName="followup"> Email me one reminder if checkout is unfinished after two hours.</label>
+            }
             <label class="check"><input type="checkbox" formControlName="consent" /> I agree to be contacted about this purchase and accept the refund policy.</label>
             @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
             <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Please wait…' : live ? 'Pay ₹' + (((quoted() ?? p.price*form.controls.units.value)/100).toFixed(2)) : 'Simulate payment' }}</button>
@@ -66,18 +69,20 @@ export class Pay {
   protected readonly open = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  reminder=signal(false);
   protected readonly state = signal<'' | 'paid' | 'pending'>('');
   protected form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
     phone: ['', [Validators.required, Validators.pattern(/^\+[1-9][\d ]{7,16}$/)]],
     email: ['', [Validators.required, Validators.email]],
-    units:[1],coupon:[''],
+    followup:[false],units:[1],coupon:[''],
     consent: [false, Validators.requiredTrue],
   });
 
   constructor() {
     afterNextRender(async () => {
       try {
+        if(this.live)void api<{recovery:boolean}>('GET','/api/followups').then(o=>this.reminder.set(o.recovery)).catch(()=>{});
         const all = await api<Product[]>('GET', '/api/products');
         this.product.set(all.find((p) => p.slug === this.slug()) ?? null);
       } catch { /* The enquiry button on the page still works. */ }

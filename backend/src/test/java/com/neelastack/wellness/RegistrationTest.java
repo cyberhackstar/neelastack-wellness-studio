@@ -35,6 +35,19 @@ class RegistrationTest {
         jdbc.update("UPDATE batch SET capacity = 30");
     }
 
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void challengeFollowupRequiresExplicitPermissionAndStopsAfterOptOut(){
+        jdbc.update("UPDATE studio_automation SET challenge=true");
+        for(boolean consent:new boolean[]{false,true})service.register(new RegistrationRequest("challenge","Yoga","am",
+            "Trial",consent?"+919123456789":"+919123456788",consent?"trial@example.invalid":"other@example.invalid",true,consent));
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM registration WHERE followup_at IS NOT NULL",Integer.class));
+        jdbc.update("UPDATE registration SET followup_at=now()-interval '1 minute' WHERE followup_at IS NOT NULL");
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM eligible_followups WHERE kind='challenge'",Integer.class));
+        jdbc.update("INSERT INTO followup_stop(email) VALUES('trial@example.invalid')");
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM eligible_followups WHERE kind='challenge'",Integer.class));
+    }
+
     private static RegistrationRequest challenge(String phone) {
         return new RegistrationRequest("challenge", "Free 14-Day Challenge", "am", "Priya", phone, "", true);
     }

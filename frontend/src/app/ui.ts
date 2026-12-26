@@ -89,6 +89,9 @@ export class Registration {
               </label>
             }
             <label class="check"><input type="checkbox" formControlName="consent" /> I agree to be contacted about this registration.</label>
+            @if(isChallenge() && challengeReminder() && form.controls.email.value){
+              <label class="check"><input type="checkbox" formControlName="followup"> Email me once after the challenge about continuing with a paid class or membership.</label>
+            }
             @if (bad('consent')) { <small role="alert">We need your consent to register you.</small> }
             @if (error()) { <small role="alert">{{ error() }}</small> }
             <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Reserve my spot' }}</button>
@@ -106,10 +109,11 @@ export class Sheet {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly live = environment.live;
+  challengeReminder=signal(false);
   protected form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
     phone: ['', [Validators.required, Validators.pattern(/^\+[1-9][\d ]{7,16}$/)]],
-    email: ['', Validators.email],
+    followup:[false],email: ['', Validators.email],
     batch: ['am'],
     consent: [false, Validators.requiredTrue],
   });
@@ -118,7 +122,9 @@ export class Sheet {
     effect(() => {
       const el = this.dlg().nativeElement;
       if (typeof el.showModal !== 'function') return; // server render
-      if (this.reg.offer() && !el.open) { this.done.set(''); this.error.set(''); el.showModal(); }
+      if (this.reg.offer() && !el.open) {
+        this.form.controls.followup.reset(false);
+        if(this.live && this.isChallenge())void fetch('/api/followups',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(o=>this.challengeReminder.set(!!o.challenge)).catch(()=>{}); this.done.set(''); this.error.set(''); el.showModal(); }
       else if (!this.reg.offer() && el.open) el.close();
     });
   }

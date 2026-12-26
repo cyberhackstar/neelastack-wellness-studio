@@ -69,6 +69,19 @@ class PaymentReview {
     @ResponseStatus(NO_CONTENT)
     void refresh(@PathVariable String order) { check(order); }
 
+    boolean retryable(String order){
+        if(!provider.enabled())return false;
+        var items=provider.paymentsFor(order).path("items");
+        if(!items.isArray() || items.size()>=10)return false;
+        for(JsonNode item:items){
+            if(!"failed".equals(item.path("status").asString(""))){
+                if("captured".equals(item.path("status").asString("")))check(order);
+                return false;
+            }
+        }
+        return true;
+    }
+
     private boolean check(String order) {
         if(!provider.enabled()) throw new ResponseStatusException(SERVICE_UNAVAILABLE);
         if(!order.matches("order_[a-zA-Z0-9]{1,30}")) throw new ResponseStatusException(BAD_REQUEST);

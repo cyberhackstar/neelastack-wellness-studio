@@ -181,10 +181,15 @@
     <h2>Purchases</h2>
     @for (o of me.orders; track o.order_id) {
       <article><div>{{ o.name }} · {{ o.order_id }}<br>{{ when(o.created_at) }}</div><strong>{{ money(o.amount) }} · {{ o.status }} @if(o.refunded){ · {{ money(o.refunded) }} refunded }</strong>
+        @if(live && o.status==='pending' && recent(o.created_at)){<button class="link" [disabled]="busy()" (click)="recover(o.order_id)">Check and resume checkout</button>}
         @if(o.reviewing){ <p>Refund under review · {{ money(o.reviewing) }}</p> }
         @if(o.status!=='pending'){ <button class="link" (click)="printReceipt(o.order_id)">Print receipt</button> }
       </article>
     } @empty { <p>No orders for this email.</p> }
+    @if(live){
+      @if(me.billing?.stopped){<p>Optional email follow-ups are off.</p>}
+      @else{<button class="link" [disabled]="busy()" (click)="stopFollowups()">Stop optional email follow-ups</button>}
+    }
   } @else if (live) {
     <div class="detail">
       <form (ngSubmit)="requested() ? login() : send()">

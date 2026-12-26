@@ -7,6 +7,15 @@ import {api,ApiError} from './api';
 
 @Component({selector:'studio-settings',imports:[Library,FormsModule],templateUrl:'./settings.html'})
 export class Settings {
+  delivery=signal<{ready:boolean;options:{challenge:boolean;recovery:boolean};stats:{due:number;sent:number;uncertain:number}}|null>(null);
+  deliveryNote=signal('');
+  async deliverySettings(save=false){
+    try{
+      if(save)await api('PUT','/api/admin/followups',this.delivery()?.options);
+      this.delivery.set(await api('GET','/api/admin/followups'));
+      this.deliveryNote.set(save?'Preferences saved.':'');
+    }catch{this.deliveryNote.set('Could not load or save preferences. Check email and site configuration.');}
+  }
   offer={code:'',percent:10,ends:''};
   stats=signal<{offers:{code:string;percent:number;ends:string}[];campaigns:{source:string;campaign:string;hits:number;orders:number;paid:number;net:number}[]}|null>(null);
   async growth(method='GET',code=''){
@@ -54,7 +63,7 @@ export class Settings {
     {name:'Policies',inputs:['privacy','terms','refunds','wellness'].map(k=>[k,k+' policy','textarea'])}
   ];
   constructor(){
-    void this.team();void this.growth();
+    void this.deliverySettings();void this.team();void this.growth();
     for(const p of PLANS){
       this.fields['monthly_'+p.name]??=String(p.monthly);
       this.fields['features_'+p.name]??=p.items.join('\n');

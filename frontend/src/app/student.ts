@@ -1,3 +1,4 @@
+import {loadCheckout,Result} from './pay';
 import { identity } from './identity';
 import { Component, afterNextRender, computed, inject, signal, DestroyRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -126,6 +127,36 @@ export class Student {
       this.whatsapp=''; this.waConsent=false;
       await this.refresh();
     });
+  }
+  stopFollowups(){return this.run(async()=>{
+    await student('stop-followups',this.key,{});
+    await this.refresh();this.note.set('Optional email follow-ups stopped. Class and payment notices stay on.');
+  });}
+  recent(created:string){return Date.parse(created)>Date.now()-48*3600000;}
+  recover(id:string){
+    if(this.busy())return;
+    this.busy.set(true);this.note.set('Checking payment status…');
+    const key=this.key;
+    const finish=async(result?:Result)=>{
+      try{
+        if(result)await api('POST','/api/payments/verify',{orderId:id,paymentId:result.razorpay_payment_id,signature:result.razorpay_signature});
+        await this.refresh();
+        this.note.set(this.data()?.orders.find(o=>o.order_id===id)?.status==='paid'?'Payment verified.':'Check the order status below. If debited, contact the studio before retrying.');
+      }catch{this.note.set('Payment status is uncertain. Do not pay again until confirmed.');}
+      finally{this.busy.set(false);}
+    };
+    void (async()=>{
+      try{
+        const Razorpay=await loadCheckout();
+        const order=await student<{keyId:string;orderId:string;amount:number}>('recover/'+id,key,{});
+        new Razorpay({key:order.keyId,order_id:order.orderId,amount:order.amount,currency:'INR',
+          name:BRAND.fullName,prefill:{email:this.data()?.email},handler:(result:Result)=>void finish(result),
+          modal:{ondismiss:()=>void finish()}}).open();
+      }catch{
+        await this.refresh().catch(()=>{});
+        this.note.set('Checkout could not be reopened. Check the current status before paying.');this.busy.set(false);
+      }
+    })();
   }
   consent=false;
   stop=signal(false);

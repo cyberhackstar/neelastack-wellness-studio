@@ -20,7 +20,7 @@ export interface Dashboard {
   referral?:{code:string;conversions:number};
   reminders?:{enabled:boolean;choice:{phone?:string;confirmed?:boolean}};
   billing?:{
-    credits?:number; frozen?:{plan:string;since:string}[];
+    stopped?:boolean;credits?:number; frozen?:{plan:string;since:string}[];
     next?:{plan:string;months:number;amount:number}[];
     options:{plan:string;amount:number;months:number}[];
     contracts:{id:string;plan:string;months:number;amount:number;state:string;checkout?:string}[];

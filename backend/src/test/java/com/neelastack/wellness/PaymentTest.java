@@ -34,6 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
         })
 class PaymentTest {
     private static HttpServer fake;
+    @Autowired StudioAutomation automation;
     @Autowired Memberships memberships;
     @Autowired PaymentReview review;
     @Autowired PaymentController ledger;
@@ -135,6 +136,35 @@ class PaymentTest {
         assertEquals(1,jdbc.queryForObject(query,Integer.class));
         jdbc.update("INSERT INTO settled_refund(refund_id,payment_id,amount) VALUES('rfnd_1','pay_r1',79900)");
         assertEquals(0,jdbc.queryForObject(query,Integer.class));
+    }
+
+    @Test void recoveryUsesExistingOrderAndChecksProviderFirst() throws Exception {
+        String email="recovery@example.invalid";
+        jdbc.update("INSERT INTO student_session VALUES(?,?,now()+interval '1 hour')",StudentAccess.hash("retry"),email);
+        jdbc.update("UPDATE studio_automation SET recovery=true");
+        try{
+            String body="""
+              {"slug":"mindful-reset","name":"Priya","phone":"+919876543210","email":"recovery@example.invalid","consent":true,"followup":true}
+              """;
+            assertEquals(201,post("/api/payments/order",body,null).statusCode());
+            assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM payment_order WHERE followup_at IS NOT NULL",Integer.class));
+            jdbc.update("UPDATE payment_order SET followup_at=now()-interval '1 minute'");
+            assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM eligible_followups WHERE kind='recovery'",Integer.class));
+            paymentStatus="authorized";
+            org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                ()->automation.recover("retry","order_TEST1"));
+            paymentStatus="failed";
+            assertEquals("order_TEST1",automation.recover("retry","order_TEST1").get("orderId"));
+            paymentStatus="captured";
+            org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                ()->automation.recover("retry","order_TEST1"));
+            assertEquals("paid",status());
+            assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM eligible_followups WHERE kind='recovery'",Integer.class));
+        }finally{
+            jdbc.update("DELETE FROM invoice WHERE email=?",email);
+            jdbc.update("DELETE FROM student_session WHERE email=?",email);
+            jdbc.update("UPDATE studio_automation SET recovery=false");
+        }
     }
 
     @Test void packagePricingAndBillingTransitions() throws Exception {

@@ -39,7 +39,15 @@ public class RegistrationService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "batch_full");
         }
         String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
-        registrations.save(new Registration(r.kind(), offer, batch, r.name().strip(), phone, email));
+        Registration saved=registrations.save(new Registration(r.kind(), offer, batch, r.name().strip(), phone, email));
+        if(email!=null && challenge && Boolean.TRUE.equals(r.followup())){
+            db.update("""
+              UPDATE registration SET followup_at=greatest(now(),coalesce(
+                (SELECT (settings->>'start')::date::timestamp AT TIME ZONE 'Asia/Kolkata' FROM studio_profile),
+                timestamp '2027-01-11' AT TIME ZONE 'Asia/Kolkata'))+interval '14 days'
+              WHERE id=? AND (SELECT challenge FROM studio_automation)
+              """,saved.getId());
+        }
         if (email!=null) {
             db.update("INSERT INTO studio_mail(email,subject,message) VALUES (?,?,?)",email,
                     challenge?"Challenge registration received":"Enquiry received",

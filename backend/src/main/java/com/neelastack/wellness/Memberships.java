@@ -48,7 +48,8 @@ class Memberships {
         return offerings;
     }
     Map<String,Object> info(String email) {
-        return Map.of("credits",db.queryForObject("SELECT count(*) FROM free_units WHERE email=?",Integer.class,email),
+        return Map.of("stopped",db.queryForObject("SELECT EXISTS(SELECT 1 FROM followup_stop WHERE email=?)",Boolean.class,email),
+            "credits",db.queryForObject("SELECT count(*) FROM free_units WHERE email=?",Integer.class,email),
             "frozen",db.queryForList("SELECT plan,frozen_on::text AS since FROM studio_pass WHERE email=? AND frozen_on IS NOT NULL",email),
             "next",db.queryForList("SELECT plan,months,amount FROM plan_choice WHERE email=?",email),
             "options",options(),"contracts",db.queryForList("""

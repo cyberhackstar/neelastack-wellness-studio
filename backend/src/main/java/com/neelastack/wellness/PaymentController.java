@@ -32,7 +32,7 @@ public class PaymentController {
             @NotBlank @Size(max = 80) String name,
             @NotNull @Pattern(regexp = "\\+[1-9][0-9 ]{7,16}") String phone,
             @Email @Size(max = 160) String email,
-            String source,String campaign,String coupon,String referrer,Integer expected,Integer units,
+            String source,String campaign,String coupon,String referrer,Integer expected,Integer units,Boolean followup,
             @AssertTrue boolean consent) {}
 
     record VerifyRequest(
@@ -96,8 +96,8 @@ public class PaymentController {
         String orderId = razorpay.createOrder(price);
         if (!orderId.matches("order_[a-zA-Z0-9]{1,30}")) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
-        db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone,email,source,campaign,coupon,units,label,referrer) VALUES (?,?,?,?,?,?,?,?,?,?,(SELECT name || ? FROM product WHERE slug=?),(SELECT code FROM referral WHERE code=? AND email<>lower(?) AND EXISTS(SELECT 1 FROM studio_profile WHERE settings->>'rewards'='yes')))")
-                .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""),email,StudioGrowth.tag(r.source()),StudioGrowth.tag(r.campaign()),r.coupon(),units,units==1?"":" × "+units,r.slug(),r.referrer(),email)
+        db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone,email,source,campaign,coupon,units,label,referrer,followup_at) VALUES (?,?,?,?,?,?,?,?,?,?,(SELECT name || ? FROM product WHERE slug=?),(SELECT code FROM referral WHERE code=? AND email<>lower(?) AND EXISTS(SELECT 1 FROM studio_profile WHERE settings->>'rewards'='yes')),CASE WHEN ? AND (SELECT recovery FROM studio_automation) THEN now()+interval '2 hours' END)")
+                .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""),email,StudioGrowth.tag(r.source()),StudioGrowth.tag(r.campaign()),r.coupon(),units,units==1?"":" × "+units,r.slug(),r.referrer(),email,email!=null && Boolean.TRUE.equals(r.followup()))
                 .update();
         return Map.of("keyId", razorpay.keyId(), "orderId", orderId, "amount", price);
     }

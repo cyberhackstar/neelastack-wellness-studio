@@ -103,6 +103,7 @@ class StudentAccess {
         db.update("DELETE FROM student_session WHERE digest=?",hash(key));
     }
 
+    boolean mailReady(){return sender!=null && !from.isBlank();}
     void send(String recipient,String subject,String body) {
         SimpleMailMessage msg = new SimpleMailMessage();
         msg.setFrom(from);
