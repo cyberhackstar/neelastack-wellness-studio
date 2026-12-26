@@ -84,7 +84,8 @@
             <li>
               <div><strong>{{ o.name }}</strong> <span class="tag">{{ o.status }}</span>
                 <p>{{ o.slug }} · ₹{{ o.amount / 100 }}</p>
-                <p>{{ o.orderId }} · {{ o.paymentId }}</p>@if(o.refunded){ <p>Refunded ₹{{ o.refunded / 100 }}</p> }<p>{{ o.phone }} · {{ o.createdAt.slice(0, 10) }}</p></div>
+                <p>{{ o.orderId }} · {{ o.paymentId }}</p>@if(o.refunded){ <p>Refunded ₹{{ o.refunded / 100 }}</p> }<p>{{ o.phone }} · {{ o.createdAt.slice(0, 10) }}</p>
+                @if(live){ <app-refund [order]="o" (changed)="refresh()" /> }</div>
             </li>
           } @empty { <li>No payments yet.</li> }
         </ul>

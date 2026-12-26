@@ -1,3 +1,4 @@
+import { Refund } from './refund';
 import { Manage } from './manage';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,7 +9,7 @@ import { BRAND } from './brand';
 
 @Component({
   selector: 'app-admin',
-  imports: [Manage, ReactiveFormsModule, RouterLink],
+  imports: [Refund, Manage, ReactiveFormsModule, RouterLink],
   templateUrl: './admin.html',
 })
 export class Admin {

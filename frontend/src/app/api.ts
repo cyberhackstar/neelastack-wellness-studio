@@ -10,7 +10,9 @@ export interface Seats { id: string; capacity: number; taken: number }
 
 export interface Product { slug: string; name: string; price: number }
 export interface Order { keyId: string; orderId: string; amount: number }
-export interface Purchase { orderId: string; slug: string; amount: number; name: string; phone: string; status: 'pending' | 'paid' | 'partial' | 'refunded'; refunded?:number; paymentId?:string; createdAt: string }
+export interface Purchase { orderId: string; slug: string; amount: number; name: string; phone: string; status: 'pending' | 'paid' | 'partial' | 'refunded'; refunded?:number; paymentId?:string;
+  checkedAt?:string; checkFailed?:boolean; canRefund?:boolean; receipt?:string; refundId?:string;
+  requestAmount?:number; refundState?:'pending'|'unknown'|'processed'|'failed'; createdAt: string }
 
 export class ApiError extends Error {
   constructor(readonly status: number) { super('HTTP ' + status); }

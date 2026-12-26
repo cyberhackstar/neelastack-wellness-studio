@@ -88,7 +88,10 @@ export class Pay {
         prefill: { name: details.name, contact: details.phone, email: details.email },
         theme: { color: '#263f35' },
         handler: (r: Result) => void this.confirm(r),
-        modal: { ondismiss: () => this.busy.set(false) },
+        modal: { ondismiss: () => {
+          this.busy.set(false);
+          this.error.set('Checkout closed. Payment has not been confirmed here. If debited, check your student space before retrying.');
+        } },
       }).open();
       return;
     } catch (e) {

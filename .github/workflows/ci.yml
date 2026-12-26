@@ -42,13 +42,25 @@ jobs:
       - run: mvn -B -ntp verify
         working-directory: backend
         env: { DB_PASSWORD: ci-only }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-backend
+          path: backend/target/wellness.jar
+          retention-days: 1
+          if-no-files-found: error
   stack:
     runs-on: ubuntu-latest
     needs: [frontend, backend]
     env: { DB_PASSWORD: ci-only, ADMIN_PASSWORD: ci-only }
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up -d --build
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-backend
+          path: verified
+      - run: docker compose build --build-arg JAR_STAGE=verified backend
+      - run: docker compose build web
+      - run: docker compose up -d --no-build
       - name: Smoke test through nginx
         run: |
           curl --fail --retry 30 --retry-delay 3 --retry-all-errors http://127.0.0.1:8088/api/challenge/batches

@@ -30,12 +30,20 @@ proxy) before collecting real details: the admin login uses HTTP Basic.
 
 1. Put **test** keys and a random webhook secret (32+ characters) in `.env`, then `docker compose up -d --build`.
 2. In the Razorpay dashboard add a webhook to `https://your-domain/api/payments/webhook`
-   with the same secret and the events `payment.captured`, `order.paid` and `refund.processed`.
+   with the same secret and the events `payment.captured`, `order.paid`, `refund.created`, `refund.failed` and `refund.processed`.
 3. Make one test purchase and confirm it shows as `paid` in the studio. Exercise partial and full refunds, order retries, and delayed webhooks in test mode before considering live transactions.
 
 Sold online: Move With Ease, The Mindful Reset, Yoga Foundations. Server prices are in the
 `product` table (paise). Keep them equal to the prices in `brand.ts`. Monthly and private
-sessions remain enquiries. Start refunds in Razorpay. Signed processed events update the order summary. Full refunds revoke access from that purchase. Partial refunds retain it. Other valid access such as a member pass still applies.
+sessions remain enquiries. Start refunds in Razorpay or enable the studio controls below. Signed processed events update the order summary. Full refunds revoke access from that purchase. Partial refunds retain it. Other valid access such as a member pass still applies.
+
+### Checking payments and issuing refunds
+
+- Both switches default to false. Use test keys and a test database first. Recreate the backend after changing environment variables.
+- In Admin → Payments choose **Check Razorpay** to fetch payments and refund history. Set RECONCILE_ENABLED=true for batches of up to 12 orders every five minutes. This includes pending orders from the last seven days, purchases paid in the last 90 days and outstanding studio refund requests. Older orders can be checked manually.
+- Set REFUNDS_ENABLED=true to allow an authenticated instructor to request a normal refund. Choose a payment, enter at least ₹1 within the remaining balance and record an internal reason. Check the recipient and amount before confirming. Live keys move real money. The reason stays in the database.
+- A pending or unknown request blocks further submissions. Check the order again to sync its status by receipt. An unknown response may mean the provider accepted the refund. Never issue another refund to clear the hold. If no matching refund appears, verify the receipt and payment directly with Razorpay and escalate for manual review. No automatic refund POST retries are made.
+- A failed request can be replaced after verifying provider status. Reconcile any dashboard-initiated refunds before submitting another. Check learner access after both partial and full refunds. Confirm that replaying a webhook does not change the balance twice.
 
 ## Customise for a client
 
@@ -59,6 +67,6 @@ sessions remain enquiries. Start refunds in Razorpay. Signed processed events up
 ## Boundaries before client launch
 
 - Use a test deployment and test keys. Validate real email delivery, payment capture and refunds, mobile layouts, accessibility, performance, backups, data deletion and client policy text before accepting customers.
-- Payments are one-time. Passes are assigned manually. Recurring billing, automated refund initiation, invoices, missed webhook reconciliation, private coaching availability and integrated video hosting are not included. External lesson URLs can be shared outside the portal.
+- Payments are one-time. Passes are assigned manually. Recurring billing, tax invoices, private coaching availability and integrated video hosting are not included. External lesson URLs can be shared outside the portal.
 - Email is the account identifier. Check the checkout address carefully. Old purchases without an address need manual reconciliation. WhatsApp is a contact link only.
 - The instructor has a single Basic-auth account. Add staff roles, stronger admin authentication and an operational retention policy before wider use. Replace demo credentials, stories, pricing, images and copy with approved material.
