@@ -14,6 +14,7 @@ import time
 ROOT=Path(__file__).resolve().parent.parent
 sys.path[:0]=[str(ROOT/'platform'),str(ROOT/'deploy')]
 from release import plan
+from promote import verify_site
 from uat import create
 
 
@@ -93,6 +94,8 @@ def run():
             assert aa[name]!=bb[name]
         owner,student=login(home,a,aa)
         other,second=login(home,b,bb)
+        for row in (a,b):
+            verify_site(Namespace(stage="uat", domain=row["domain"], port=row["port"]))
         print('Paired UAT · two independent owner and student email logins passed',flush=True)
         call(a,'profile',headers={'Host':b['domain']},status=421)
         call(b,'student/dashboard',headers=student,status=401)

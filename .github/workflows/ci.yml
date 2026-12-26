@@ -1,5 +1,25 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Release operation
+        type: choice
+        options: [check, uat, production, rollback]
+        default: check
+        required: true
+      studio:
+        description: Managed production studio slug (production or rollback)
+        type: string
+      revision:
+        description: Full UAT-tested main SHA or previous production SHA for rollback
+        type: string
+      confirm:
+        description: I approve this studio release and verified UAT or rollback compatibility
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -73,6 +93,20 @@ jobs:
           if python3 deploy/release.py uat "$tmp"; then exit 1; fi
       - run: docker compose build --build-arg JAR_STAGE=verified backend
       - run: docker compose build web
+      - name: Verify release gates and production SEO on the same web image
+        run: |
+          bash -n deploy/send.sh
+          bash -n deploy/publish.sh
+          python3 deploy/test_promote.py
+          docker compose run --rm --no-deps -e STUDIO_ORIGIN=https://lotus.example.invalid web sh -ec '
+            sh /docker-entrypoint.d/40-site.sh
+            cd /usr/share/nginx/html
+            grep -q "https://lotus.example.invalid/" index.html
+            grep -q "https://lotus.example.invalid/sitemap.xml" robots.txt
+            grep -q "https://lotus.example.invalid/" sitemap.xml
+            grep -q noindex admin/index.html
+            ! grep -q studio-origin.invalid index.html
+          '
       - name: Prepare isolated STARTTLS mailbox
         run: |
           mkdir "$RUNNER_TEMP/cert" "$RUNNER_TEMP/inbox"
@@ -117,3 +151,62 @@ jobs:
           docker compose exec -T db psql -U wellness -d restore_check -Atc "SELECT count(*) FROM reservation r JOIN practice p ON p.id=r.practice_id WHERE p.invited=r.email AND r.email='member@example.invalid' AND r.state='booked' AND p.title='Personal flow'" | grep -x 1
       - if: failure()
         run: docker compose logs
+  publish:
+    needs: stack
+    outputs:
+      manifest: ${{ steps.manifest.outputs.name }}
+    if: >-
+      github.repository == 'cyberhackstar/neelastack-wellness-studio' &&
+      github.ref == 'refs/heads/main' && vars.WELLNESS_UAT_ENABLED == 'true' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.action == 'uat'))
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: verified-backend, path: verified }
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - run: bash deploy/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: manifest
+        run: echo "name=wellness-images-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wellness-images-${{ github.run_attempt }}
+          path: images.json
+          if-no-files-found: error
+
+  rollout:
+    needs: [stack, publish]
+    if: >-
+      always() && !cancelled() && needs.stack.result == 'success' &&
+      github.repository == 'cyberhackstar/neelastack-wellness-studio' &&
+      github.ref == 'refs/heads/main' &&
+      (needs.publish.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && inputs.confirm &&
+        vars.WELLNESS_PRODUCTION_ENABLED == 'true' && inputs.studio && inputs.revision &&
+        (inputs.action == 'rollback' || (inputs.action == 'production' && inputs.revision == github.sha))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency: wellness-vm
+    environment: ${{ needs.publish.result == 'success' && 'wellness-uat' || 'wellness-production' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject superseded main runs
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - uses: actions/download-artifact@v4
+        if: needs.publish.result == 'success'
+        with:
+          name: ${{ needs.publish.outputs.manifest }}
+      - run: bash deploy/send.sh
+        env:
+          ACTION: ${{ inputs.action || 'uat' }}
+          STUDIO: ${{ inputs.studio }}
+          REVISION: ${{ needs.publish.result == 'success' && github.sha || inputs.revision }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_KEY: ${{ secrets.VM_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
