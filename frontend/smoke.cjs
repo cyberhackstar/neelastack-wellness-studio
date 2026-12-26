@@ -1,0 +1,41 @@
+const { chromium } = require('playwright-core');
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+
+(async () => {
+  const browser = await chromium.launch({channel:'chrome', headless:true});
+  try {
+    const page=await browser.newPage();
+    const errors=[];
+    page.on('pageerror', err=>errors.push(err.message));
+    page.setDefaultTimeout(10000);
+    mkdirSync('screenshots',{recursive:true});
+    for(const width of [360,390,430,768,1440]) {
+      await page.setViewportSize({width,height:850});
+      await page.goto('http://127.0.0.1:4201/');
+      await page.locator('.hero-media img').evaluate(img=>img.decode());
+      await page.evaluate(()=>document.fonts.ready);
+      await page.locator('.needs button').first().click();
+      await page.locator('.match h3').waitFor();
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+      await page.screenshot({path:'screenshots/home-'+width+'.png'});
+      const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+      assert.ok(overflow<=1,'Homepage horizontal overflow at '+width+': '+overflow);
+    }
+    await page.setViewportSize({width:390,height:850});
+    await page.locator('a[href*="student-login?class="]').first().click();
+    await page.getByText('Coming up',{exact:true}).waitFor();
+    const button=name=>page.getByRole('button',{name,exact:true}).first();
+    await button('Reserve free').click();
+    await page.getByText('Your place is reserved.',{exact:true}).waitFor();
+    await page.screenshot({path:'screenshots/student.png',fullPage:true});
+    await button('Cancel').click();
+    await button('Confirm cancellation').click();
+    await page.getByText('Reservation cancelled.',{exact:true}).waitFor();
+    await button('Join waitlist').click();
+    await page.getByText(/You’re on the waitlist/).waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Student horizontal overflow');
+    assert.deepEqual(errors,[]);
+    console.log('Mobile and desktop demo smoke checks passed');
+  } finally { await browser.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});
