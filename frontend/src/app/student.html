@@ -1,0 +1,81 @@
+<section class="wrap block practice">
+  <p class="eyebrow">{{ brand.fullName }} · Student space</p>
+  @if (!live) { <p class="note">Interactive demo · Sample bookings reset when you reload. No messages or payments.</p> }
+  <p role="status" aria-live="polite">{{ note() }}</p>
+  @if (data(); as me) {
+    <h1>Your <em>practice.</em></h1>
+    <div class="tools">
+      <span>{{ me.email }}</span>
+      <button class="link" (click)="reload()" [disabled]="busy()">Refresh</button>
+      @if (live) { <button class="link" (click)="logout()" [disabled]="busy()">Sign out</button> }
+    </div>
+    <h2>Coming up</h2>
+    @for (s of upcoming(); track s.id) {
+      <article>
+        <div><p class="eyebrow">{{ s.state === 'waiting' ? 'Waitlist' : 'Confirmed' }}</p>
+          <h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
+          @if (local) { <small>Your time · {{ localTime(s.starts) }}</small> }
+        </div>
+        <div class="tools">
+          @if (s.meeting) { <a class="btn" [href]="s.meeting" target="_blank" rel="noreferrer">Join class</a> }
+          @else if (s.state === 'booked' && live) { <small>Join here 15 minutes before class</small> }
+          @if (s.state === 'booked') { <button class="link" (click)="calendar(s)">Add to calendar</button> }
+          @if (future(s)) {
+            @if (cancelling()===s.id) {
+              <button class="link" [disabled]="busy()" (click)="cancel(s)">Confirm cancellation</button>
+              <button class="link" (click)="cancelling.set(0)">Keep it</button>
+            } @else {
+              <a href="#available" class="link" (click)="moving.set(s.id)">Reschedule</a>
+              <button class="link" (click)="cancelling.set(s.id)">Cancel</button>
+            }
+          }
+        </div>
+      </article>
+    } @empty { <p>Choose your next class below.</p> }
+    <h2 id="available">Free live classes</h2>
+    @if (moving()) {
+      <p>Choose a new time. Your current place stays reserved until the switch succeeds.
+        <button class="link" (click)="moving.set(undefined)">Stop rescheduling</button></p>
+    }
+    @for (s of options(); track s.id) {
+      <article [class.selected]="selected===s.id">
+        <div><h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
+          @if (local) { <small>Your time · {{ localTime(s.starts) }}</small> }
+          <p>{{ s.available }} seats left · {{ s.waiting }} waiting</p></div>
+        <button class="btn" [disabled]="busy() || (!!moving() && !s.available)" (click)="book(s)">
+          {{ moving() ? 'Move here' : s.available ? 'Reserve free' : 'Join waitlist' }}
+        </button>
+      </article>
+    } @empty { <p>No other dates are available. <a class="link" routerLink="/" fragment="classes">See the weekly timetable</a></p> }
+    <h2>My lessons</h2>
+    @if (me.lessons.length) { <p>{{ done() }} of {{ me.lessons.length }} completed</p> }
+    @for (l of me.lessons; track l.id) {
+      <article><div><small>{{ l.name }}</small><h3>{{ l.title }}</h3></div>
+        <div class="tools"><a class="link" [href]="l.url" target="_blank" rel="noreferrer">Watch lesson</a>
+        @if (l.done) { <span>Completed</span> } @else { <button class="btn" [disabled]="busy()" (click)="complete(l.id)">Mark complete</button> }</div>
+      </article>
+    } @empty { <p>Published lessons appear here after payment. <a class="link" routerLink="/" fragment="programmes">Explore programmes</a></p> }
+    <h2>Practice history</h2>
+    @for (s of history(); track s.id) {
+      <article>{{ s.title }} · {{ when(s.starts) }} <strong>{{ s.cancelled ? 'Class cancelled' : s.state==='attended' ? 'Attended' : 'Ended' }}</strong></article>
+    } @empty { <p>Completed classes will appear here.</p> }
+    <h2>Purchases</h2>
+    @for (o of me.orders; track o.order_id) {
+      <article><div>{{ o.name }} · {{ o.order_id }}<br>{{ when(o.created_at) }}</div><strong>{{ inr(o.amount/100) }} · {{ o.status }}</strong></article>
+    } @empty { <p>No orders for this email.</p> }
+  } @else if (live) {
+    <div class="detail">
+      <form (ngSubmit)="requested() ? login() : send()">
+        <h1>Welcome <em>back.</em></h1>
+        <p>Use your checkout email to find your programmes and reserve live classes.</p>
+        <label>Email address<input type="email" name="email" [(ngModel)]="email" required autocomplete="email" [readonly]="requested()" /></label>
+        @if (requested()) {
+          <label>Six-digit code<input name="code" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+          <button type="button" class="link" (click)="requested.set(false);code=''">Change email or request another code</button>
+        }
+        <button class="btn" type="submit" [disabled]="busy() || !email || (requested() && code.length!==6)">{{ requested() ? 'Sign in' : 'Email my code' }}</button>
+      </form>
+      <img [src]="brand.photos.portrait" alt="" />
+    </div>
+  }
+</section>

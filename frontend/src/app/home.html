@@ -2,7 +2,7 @@
   <div class="hero-copy">
     <p class="eyebrow">Live online yoga &amp; mindfulness</p>
     <h1>A little more <em>space to breathe.</em></h1>
-    <p class="lead">Join me for gentle, guided yoga practices designed to bring more movement, stillness and intention into your everyday life.</p>
+    <p class="lead">{{ copy().intro }}</p>
     <div class="actions">
       <button class="btn" (click)="reg.open('Free 14-Day Challenge')">Join my free 14-day challenge</button>
       <a class="link" routerLink="/" fragment="programmes">Explore my programmes</a>
@@ -71,9 +71,14 @@
   <div>
     <h2>Hi, I'm <em>{{ brand.firstName }}.</em></h2>
     <p class="lead">Your guide to a more mindful way of moving.</p>
-    <p>I began practising to find a quieter part of my day. My classes are slow, clear and kind: you move as far as feels right, and rest whenever you like.</p>
+    <p>{{ copy().bio }}</p>
     <p>I teach in {{ brand.languages }}.</p>
     <p class="note">Demo studio · Fictional instructor and AI-generated photography.</p>
+    <div class="actions">
+      @if(copy().instagram){ <a class="link" [href]="copy().instagram" rel="noreferrer" target="_blank">Instagram</a> }
+      @if(copy().youtube){ <a class="link" [href]="copy().youtube" rel="noreferrer" target="_blank">YouTube</a> }
+      @if(copy().whatsapp){ <a class="link" [href]="'https://wa.me/'+copy().whatsapp" rel="noreferrer" target="_blank">WhatsApp</a> }
+    </div>
     <p class="sign">{{ brand.firstName }}</p>
   </div>
 </section>
@@ -96,7 +101,16 @@
 </section>
 
 <section class="wrap block" id="classes">
-  <h2>This week, <em>live.</em></h2>
+  <div class="practice">
+    <h2>Book a <em>live class.</em></h2>
+    @for(s of dates().slice(0,4);track s.id){
+      <article><div><h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min · {{ s.available }} places left</p></div>
+        <a class="btn" routerLink="/student-login" [queryParams]="{class:s.id}">{{ s.available ? 'Reserve free' : 'Join waitlist' }}</a>
+      </article>
+    } @empty { <p>{{ datesFailed() ? 'Could not load dates. Try again shortly.' : 'No open dates yet. Enquire about the timetable below.' }}</p> }
+    @if(dates().length>4){ <a routerLink="/student-login" class="link">All available sessions</a> }
+    <h2>Weekly <em>timetable</em></h2>
+  </div>
   <div class="days" role="group" aria-label="Choose a day">
     @for (d of days; track d; let i = $index) {
       <button [attr.aria-pressed]="day() === i + 1" (click)="day.set(i + 1)">{{ d }}</button>
@@ -107,7 +121,7 @@
       <li>
         <time>{{ c.time }}</time>
         <div><strong>{{ c.name }}</strong><span>{{ c.min }} min · {{ c.level }} · {{ brand.firstName }}</span></div>
-        <button class="link" (click)="reg.open(c.name)">Reserve</button>
+        <button class="link" (click)="reg.open(c.name)">Enquire</button>
       </li>
     }
   </ul>

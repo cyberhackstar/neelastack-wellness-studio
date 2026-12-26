@@ -95,7 +95,7 @@ export class BioPage {
 
 const LEGAL: Record<string, [string, string]> = {
   privacy: ['Privacy policy', environment.live
-    ? 'When you register or buy, your name, phone number, optional email and chosen offer are stored so you can be contacted about it. Payments are processed by Razorpay; card and bank details are never stored here. This is sample text: publish a full policy, including retention and deletion, before launch.'
+    ? 'When you register or buy, your name, phone number, email and chosen offer are stored so you can be contacted about it. Student access uses emailed login codes. The studio stores reservations, attendance and lesson completion and sends transactional class reminders. Payments are processed by Razorpay; card and bank details are never stored here. This is sample text: publish a full policy, including retention and deletion, before launch.'
     : 'This demo sends no personal data to any server. Only the chosen offer and batch are kept in your browser.'],
   terms: ['Terms and conditions', 'Demonstration site. No services are sold and no contract is formed.'],
   refunds: ['Refund policy', environment.live
@@ -114,11 +114,6 @@ export class LegalPage {
   protected page = computed(() => LEGAL[this.slug()] ?? ['Page not found', 'This page does not exist.']);
 }
 
-@Component({
-  selector: 'app-login',
-  imports: [RouterLink],
-  template: `<section class="wrap simple"><h1>Student space <em>is on its way.</em></h1><p>Login and the student dashboard arrive in Phase 3. They are not built yet.</p><a class="btn" routerLink="/">Back home</a></section>`,
-})
-export class LoginPage {}
+
 
 export const LEGAL_SLUGS = Object.keys(LEGAL);

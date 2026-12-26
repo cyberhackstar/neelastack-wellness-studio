@@ -28,7 +28,7 @@ function loadCheckout(): Promise<Checkout> {
       <div class="pay">
         @if (state() === 'paid') {
           <p role="status"><strong>{{ live ? 'Payment received.' : 'Demonstration complete.' }}</strong>
-            {{ live ? 'We will send your joining details.' : 'No money was taken and nothing was saved.' }}</p>
+            {{ live ? 'Sign in to your student space with this email to see your purchase.' : 'No money was taken and nothing was saved.' }}</p>
         } @else if (state() === 'pending') {
           <p role="status"><strong>Payment is being confirmed.</strong> Please do not pay again. We will update your order once the bank confirms.</p>
         } @else if (!open()) {
@@ -37,7 +37,7 @@ function loadCheckout(): Promise<Checkout> {
           <form [formGroup]="form" (ngSubmit)="pay()" novalidate>
             <label>Full name<input formControlName="name" autocomplete="name" /></label>
             <label>Mobile with country code<input formControlName="phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" /></label>
-            <label>Email (optional)<input formControlName="email" type="email" autocomplete="email" /></label>
+            <label>Email for student access<input formControlName="email" type="email" autocomplete="email" /></label>
             <label class="check"><input type="checkbox" formControlName="consent" /> I agree to be contacted about this purchase and accept the refund policy.</label>
             @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
             <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Please wait…' : live ? 'Pay ' + inr(p.price / 100) : 'Simulate payment' }}</button>
@@ -59,7 +59,7 @@ export class Pay {
   protected form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
     phone: ['', [Validators.required, Validators.pattern(/^\+[1-9][\d ]{7,16}$/)]],
-    email: ['', Validators.email],
+    email: ['', [Validators.required, Validators.email]],
     consent: [false, Validators.requiredTrue],
   });
 
@@ -74,7 +74,7 @@ export class Pay {
 
   protected async pay() {
     if (this.busy()) return;
-    if (this.form.invalid) return this.error.set('Enter your name, mobile with country code (+91…), a valid email if any, and tick the box.');
+    if (this.form.invalid) return this.error.set('Enter your name, mobile with country code (+91…), a valid email, and tick the box.');
     this.busy.set(true);
     this.error.set('');
     try {

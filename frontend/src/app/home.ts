@@ -1,3 +1,4 @@
+import { content, defaults, listDates, Session, when } from './practice';
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../environments/environment';
@@ -39,10 +40,16 @@ export class Home {
   protected readonly breath = signal<'' | 'Breathe in' | 'Breathe out' | 'Well done'>('');
   private timer?: ReturnType<typeof setTimeout>;
 
+  copy=signal(defaults);
+  dates=signal<Session[]>([]);
+  when=when;
+  datesFailed=signal(false);
   constructor() {
     // Clock-dependent values run in the browser so prerendered HTML never goes stale.
     afterNextRender(() => {
       void this.loadSchedule();
+      void content().then(v=>this.copy.set(v)).catch(()=>{});
+      void listDates().then(v=>this.dates.set(v)).catch(()=>this.datesFailed.set(true));
       this.day.set(new Date().getDay() || 7);
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));

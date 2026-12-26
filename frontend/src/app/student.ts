@@ -1,0 +1,97 @@
+import { Component, afterNextRender, computed, inject, signal, DestroyRef } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { environment } from '../environments/environment';
+import { ApiError, api } from './api';
+import { BRAND, inr } from './brand';
+import { Dashboard, Session, calendar, dashboard, future, localTime, reserve, student, when, withdraw } from './practice';
+
+@Component({
+  selector:'app-student',imports:[FormsModule,RouterLink],templateUrl:'./student.html'
+})
+export class Student {
+  live=environment.live;
+  brand=BRAND;
+  email=''; code=''; requested=signal(false);
+  private key='';
+  data=signal<Dashboard|null>(null);
+  busy=signal(false);
+  note=signal('');
+  moving=signal<number|undefined>(undefined);
+  cancelling=signal(0);
+  selected=Number(inject(ActivatedRoute).snapshot.queryParamMap.get('class'));
+  when=when; calendar=calendar; localTime=localTime; inr=inr; future=future;
+  clock=signal(Date.now());
+  local=false;
+  upcoming=computed(()=>this.data()?.bookings.filter(s=>!s.cancelled && Date.parse(s.starts)+s.minutes*60000>this.clock())??[]);
+  history=computed(()=>this.data()?.bookings.filter(s=>!this.upcoming().includes(s))??[]);
+  options=computed(()=>this.data()?.dates.filter(s=>!this.upcoming().some(b=>b.id===s.id) && Date.parse(s.starts)>this.clock())
+    .sort((a,b)=>Number(b.id===this.selected)-Number(a.id===this.selected))??[]);
+  done=computed(()=>this.data()?.lessons.filter(s=>s.done).length??0);
+  constructor() {
+    const destroy=inject(DestroyRef);
+    afterNextRender(()=>{
+      this.local=Intl.DateTimeFormat().resolvedOptions().timeZone!=='Asia/Calcutta' &&
+        Intl.DateTimeFormat().resolvedOptions().timeZone!=='Asia/Kolkata';
+      this.key=this.live ? sessionStorage.getItem('studio-session')??'' : 'demo';
+      if(this.key) void this.run(()=>this.refresh());
+      const timer=setInterval(()=>{
+        this.clock.set(Date.now());
+        if(this.data() && !this.busy() && !document.hidden) void this.refresh().catch(e=>this.failure(e));
+      },60000);
+      destroy.onDestroy(()=>clearInterval(timer));
+    });
+  }
+
+  private failure(e:unknown) {
+    const status=e instanceof ApiError?e.status:0;
+    if(status===401 && this.key) {
+      this.clear(); this.note.set('Session expired. Please sign in again.'); return;
+    }
+    this.note.set(status===401?'Code expired or incorrect. Try again or request a new code.':
+      status===429?'Please wait a minute before trying again.':
+      status===409?'Time conflict or availability changed. Refresh and choose another time.':
+      status===503?'Email sign-in is unavailable. Please contact the studio.':
+      'Could not complete this request. Check your connection and refresh.');
+  }
+  async run(work:()=>Promise<void>) {
+    if(this.busy()) return;
+    this.busy.set(true); this.note.set('');
+    try { await work(); } catch(e){ this.failure(e); } finally { this.busy.set(false); }
+  }
+  send() { return this.run(async()=>{
+    await api('POST','/api/student/code',{email:this.email.trim()});
+    this.requested.set(true); this.note.set('Check your inbox. Your code expires in ten minutes.');
+  }); }
+  login() { return this.run(async()=>{
+    const result=await api<{key:string}>('POST','/api/student/verify',{email:this.email.trim(),code:this.code});
+    this.key=result.key; this.code=''; sessionStorage.setItem('studio-session',this.key);
+    await this.refresh();
+  }); }
+  private clear(){
+    this.key=''; sessionStorage.removeItem('studio-session'); this.data.set(null);
+    this.requested.set(false); this.email=''; this.code=''; this.moving.set(undefined); this.cancelling.set(0);
+  }
+  logout(){return this.run(async()=>{
+    try { await student('logout',this.key,{}); } finally {this.clear();}
+  });}
+  async refresh(){
+    const key=this.key;
+    const result=await dashboard(key);
+    if(key===this.key) this.data.set(result);
+  }
+  reload(){return this.run(()=>this.refresh());}
+  book(s:Session){return this.run(async()=>{
+    const result=await reserve(this.key,s.id,this.moving());
+    this.moving.set(undefined); this.cancelling.set(0);
+    await this.refresh();
+    this.note.set(result.state==='waiting'?'You’re on the waitlist. We’ll offer the seat automatically.':'Your place is reserved.');
+  });}
+  cancel(s:Session){return this.run(async()=>{
+    await withdraw(this.key,s.id); this.cancelling.set(0); this.moving.set(undefined);
+    await this.refresh(); this.note.set('Reservation cancelled.');
+  });}
+  complete(id:number){return this.run(async()=>{
+    await student('complete/'+id,this.key,{}); await this.refresh();
+  });}
+}

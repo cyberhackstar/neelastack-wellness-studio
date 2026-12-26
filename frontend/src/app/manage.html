@@ -1,0 +1,69 @@
+<section class="practice">
+  <p role="status">{{ message() }}</p>
+  @if (state(); as data) {
+    @if (data.failed) { <p class="error">{{ data.failed }} emails need attention after five attempts.</p> }
+    <h2>Live studio</h2>
+    <p>Publish a free dated session separately from the weekly timetable. Students receive their join link in the student space.</p>
+    @if (live) {
+      <form (ngSubmit)="publish()" ngNativeValidate>
+        <label>Class name<input name="title" [(ngModel)]="event.title" maxlength="80" required /></label>
+        <label>Date and time in India<input name="starts" type="datetime-local" [(ngModel)]="event.starts" required /></label>
+        <label>Minutes<input type="number" name="minutes" min="10" max="240" [(ngModel)]="event.minutes" required /></label>
+        <label>Capacity<input type="number" name="capacity" min="1" max="500" [(ngModel)]="event.capacity" required /></label>
+        <label>Private Google Meet or Zoom URL<input type="url" name="meeting" [(ngModel)]="event.meeting" required /></label>
+        <button class="btn" [disabled]="busy()">Publish free class</button>
+      </form>
+    }
+    <button class="link" (click)="reload()">Refresh roster</button>
+    @for(s of data.dates;track s.id) {
+      <details>
+        <summary>{{ when(s.starts) }} · {{ s.title }} · {{ s.cancelled ? 'Cancelled' : (s.capacity-s.available)+' / '+s.capacity+' seats · '+s.waiting+' waiting' }}</summary>
+        @if(live && !s.cancelled) {
+          <a class="link" [href]="s.meeting" target="_blank" rel="noreferrer">Open meeting</a>
+          @if(future(s)) {
+            @if(confirm()===s.id) {
+              <button class="btn" (click)="edit('cancel/'+s.id)">Cancel and notify everyone</button>
+              <button class="link" (click)="confirm.set(0)">Keep class</button>
+            } @else { <button class="link" (click)="confirm.set(s.id)">Cancel class</button> }
+          }
+        }
+        @for(r of names(s);track r.id){
+          <article>{{ r.email }} · {{ r.state }}
+            @if(!s.cancelled && !future(s) && r.state==='booked') {
+              <button class="link" (click)="edit('attend/'+r.id)">Mark attended</button>
+            }
+          </article>
+        } @empty { <p>No roster entries.</p> }
+      </details>
+    }
+    @if(live){
+      <h2>Programme library</h2>
+      <p>Students with a paid order can open these links. External video links can be shared.</p>
+      <form (ngSubmit)="edit('lesson',lesson)" ngNativeValidate>
+        <label>Programme<select name="programme" [(ngModel)]="lesson.slug">
+          <option value="yoga-foundations">Yoga Foundations</option><option value="move-with-ease">Move With Ease</option>
+          <option value="mindful-reset">The Mindful Reset</option></select></label>
+        <label>Lesson title<input name="lesson" [(ngModel)]="lesson.title" required maxlength="100" /></label>
+        <label>Vimeo or YouTube URL<input type="url" name="url" [(ngModel)]="lesson.url" required /></label>
+        <button class="btn" [disabled]="busy()">Publish lesson</button>
+      </form>
+      @for(l of data.lessons;track l.id){
+        <article>{{ l.slug }} · {{ l.title }}
+          @if(confirm()===-l.id){
+            <button class="link" (click)="edit('lesson/'+l.id,undefined,'DELETE')">Delete lesson and progress</button>
+            <button class="link" (click)="confirm.set(0)">Keep</button>
+          } @else { <button class="link" (click)="confirm.set(-l.id)">Remove</button> }
+        </article>
+      }
+    }
+    <h2>Website content</h2>
+    <form (ngSubmit)="save()" ngNativeValidate>
+      <label>Homepage introduction<textarea name="intro" [(ngModel)]="copy.intro" rows="4" maxlength="280" required></textarea></label>
+      <label>My story<textarea name="bio" [(ngModel)]="copy.bio" rows="6" maxlength="900" required></textarea></label>
+      <label>Instagram URL<input name="ig" type="url" [(ngModel)]="copy.instagram" /></label>
+      <label>YouTube URL<input name="yt" type="url" [(ngModel)]="copy.youtube" /></label>
+      <label>WhatsApp with country code, digits only<input name="wa" [(ngModel)]="copy.whatsapp" pattern="[1-9][0-9]{7,14}" /></label>
+      <button [disabled]="busy()" class="btn">Save website content</button>
+    </form>
+  }
+</section>

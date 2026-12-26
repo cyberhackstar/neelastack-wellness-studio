@@ -20,9 +20,11 @@
       <button [attr.aria-pressed]="tab() === 'classes'" (click)="tab.set('classes')">Classes</button>
       <button [attr.aria-pressed]="tab() === 'seats'" (click)="tab.set('seats')">Seats</button>
       <button [attr.aria-pressed]="tab() === 'payments'" (click)="tab.set('payments')">Payments</button>
+      <button [attr.aria-pressed]="tab() === 'practice'" (click)="tab.set('practice')">Live studio</button>
     </nav>
 
     @switch (tab()) {
+      @case ('practice') { <app-manage /> }
       @case ('signups') {
         <div class="tools">
           <input type="search" aria-label="Search sign-ups" placeholder="Search name, phone or offer" (input)="search.set($any($event.target).value)" />
