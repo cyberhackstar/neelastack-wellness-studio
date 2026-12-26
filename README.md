@@ -12,6 +12,19 @@ Node 22+.
     npm test
     npm run build    # prerendered output in dist/aara-wellness
 
+## Run the full stack
+
+    cp .env.example .env    # set both passwords
+    docker compose up -d --build
+
+Open http://localhost:8088. Put HTTPS in front (for example your existing reverse
+proxy) before collecting real details: the admin login uses HTTP Basic.
+
+- Sign-ups: `/api/admin/registrations` or `/api/admin/registrations.csv` (user `admin`)
+- Seats left: `GET /api/challenge/batches`
+- Batch capacity (demo value 30): the `batch` table
+- Class "Reserve" buttons record interest only; they do not book a dated seat
+
 ## Customise for a client
 
 - Content, prices, schedule, batches, photos: `frontend/src/app/brand.ts`
@@ -28,11 +41,11 @@ Node 22+.
 | 2. Campaign pages, registration, booking | Partial: challenge page and link-in-bio; registration is local demo only |
 | 3. Student dashboard | Not started |
 | 4. Instructor admin | Not started |
-| 5. Java 21 / Spring Boot backend, Razorpay, integrations | Not started |
+| 5. Java 21 / Spring Boot backend, Razorpay, integrations | Partial: registration API, batch capacity, CSV export. No payments or messaging |
 | 6. Testing, performance, security, deployment | Unit tests for core logic only |
 
-Not yet done: OTP, seat limits, email/WhatsApp, payments, sitemap, social preview
-images, structured data, Lighthouse and accessibility audits, Docker.
+Not yet done: OTP, dated class booking, email/WhatsApp, payments, sitemap, social preview
+images, structured data, Lighthouse and accessibility audits.
 
 ## Phase 1 UAT checklist
 

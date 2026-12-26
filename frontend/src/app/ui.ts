@@ -1,5 +1,6 @@
 import { Component, ElementRef, Injectable, effect, inject, input, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { environment } from '../environments/environment';
 import { BRAND, Scene } from './brand';
 import { challengeIcs } from './logic';
 
@@ -55,15 +56,19 @@ export class Registration {
       <div class="sheet-body">
         <button type="button" class="close" (click)="reg.close()" aria-label="Close">×</button>
         @if (done()) {
-          <p class="eyebrow">Saved on this device</p>
+          <p class="eyebrow">{{ live ? 'Request received' : 'Saved on this device' }}</p>
           <h2 id="sheet-title">Thank you, <em>{{ done() }}</em>.</h2>
-          <p>This is a demonstration: nothing was sent and no seat was booked on a server.</p>
+          @if (live) {
+            <p>Your details are saved. If this number was already registered, your earlier choice stays. No confirmation message is sent yet.</p>
+          } @else {
+            <p>This is a demonstration: nothing was sent and no seat was booked on a server.</p>
+          }
           @if (isChallenge()) {
             <p>{{ brand.challenge.startLabel }} · {{ batchLabel() }} · {{ brand.challenge.minutes }} minutes</p>
             <button type="button" class="btn" (click)="calendar()">Add to calendar</button>
           }
         } @else {
-          <p class="eyebrow">Demo registration</p>
+          <p class="eyebrow">{{ live ? 'Registration' : 'Demo registration' }}</p>
           <h2 id="sheet-title">{{ reg.offer() }}</h2>
           <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
             <label>Full name<input formControlName="name" autocomplete="name" [attr.aria-invalid]="bad('name')" /></label>
@@ -72,14 +77,17 @@ export class Registration {
             @if (bad('phone')) { <small role="alert">Start with + and your country code, for example +91.</small> }
             <label>Email (optional)<input formControlName="email" type="email" autocomplete="email" [attr.aria-invalid]="bad('email')" /></label>
             @if (bad('email')) { <small role="alert">That email address looks incomplete.</small> }
-            <label>Preferred batch
-              <select formControlName="batch">
-                @for (b of brand.challenge.batches; track b.id) { <option [value]="b.id">{{ b.label }}</option> }
-              </select>
-            </label>
+            @if (isChallenge()) {
+              <label>Preferred batch
+                <select formControlName="batch">
+                  @for (b of brand.challenge.batches; track b.id) { <option [value]="b.id">{{ b.label }}</option> }
+                </select>
+              </label>
+            }
             <label class="check"><input type="checkbox" formControlName="consent" /> I agree to be contacted about this registration.</label>
             @if (bad('consent')) { <small role="alert">We need your consent to register you.</small> }
-            <button class="btn" type="submit">Reserve my spot</button>
+            @if (error()) { <small role="alert">{{ error() }}</small> }
+            <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Reserve my spot' }}</button>
           </form>
         }
       </div>
@@ -91,6 +99,9 @@ export class Sheet {
   protected readonly reg = inject(Registration);
   private dlg = viewChild.required<ElementRef<HTMLDialogElement>>('dlg');
   protected readonly done = signal('');
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly live = environment.live;
   protected form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
     phone: ['', [Validators.required, Validators.pattern(/^\+[1-9][\d ]{7,16}$/)]],
@@ -103,7 +114,7 @@ export class Sheet {
     effect(() => {
       const el = this.dlg().nativeElement;
       if (typeof el.showModal !== 'function') return; // server render
-      if (this.reg.offer() && !el.open) { this.done.set(''); el.showModal(); }
+      if (this.reg.offer() && !el.open) { this.done.set(''); this.error.set(''); el.showModal(); }
       else if (!this.reg.offer() && el.open) el.close();
     });
   }
@@ -115,14 +126,40 @@ export class Sheet {
   protected backdrop(e: MouseEvent) { if (e.target === this.dlg().nativeElement) this.reg.close(); }
   private batch() { return BRAND.challenge.batches.find((b) => b.id === this.form.controls.batch.value)!; }
   protected batchLabel() { return this.batch().label; }
-  protected submit() {
+  protected async submit() {
     this.form.markAllAsTouched();
-    if (this.form.invalid) return;
+    if (this.form.invalid || this.busy()) return;
     const v = this.form.getRawValue();
-    try {
-      // Demo mode keeps no phone or email.
-      localStorage.setItem('demo-registration', JSON.stringify({ offer: this.reg.offer(), batch: v.batch }));
-    } catch { /* storage blocked in some in-app browsers */ }
+    const offer = this.reg.offer()!;
+    this.error.set('');
+    if (environment.live) {
+      this.busy.set(true);
+      try {
+        const res = await fetch('/api/registrations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...v, offer, kind: this.isChallenge() ? 'challenge' : 'interest' }),
+        });
+        if (!res.ok) {
+          this.error.set(
+            res.status === 409 ? 'That batch is full. Please choose the other one.'
+              : res.status === 429 ? 'Too many attempts. Please wait a minute.'
+              : 'We could not save your request. Please check your details and try again.',
+          );
+          return;
+        }
+      } catch {
+        this.error.set('No connection. Your details are still here, so please try again.');
+        return;
+      } finally {
+        this.busy.set(false);
+      }
+    } else {
+      try {
+        // Demo mode keeps no phone or email.
+        localStorage.setItem('demo-registration', JSON.stringify({ offer, batch: v.batch }));
+      } catch { /* storage blocked in some in-app browsers */ }
+    }
     this.done.set(v.name.trim().split(' ')[0]);
   }
   protected calendar() {

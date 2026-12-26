@@ -1,5 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { environment } from '../environments/environment';
 import { BRAND, FAQS, PROGRAMMES, inr } from './brand';
 import { Art, Registration } from './ui';
 
@@ -91,7 +92,9 @@ export class BioPage {
 }
 
 const LEGAL: Record<string, [string, string]> = {
-  privacy: ['Privacy policy', 'This demo sends no personal data to any server. Only the chosen offer and batch are kept in your browser.'],
+  privacy: ['Privacy policy', environment.live
+    ? 'When you register, your name, phone number, optional email and chosen offer are stored so you can be contacted about it. This is sample text: publish a full policy, including retention and deletion, before launch.'
+    : 'This demo sends no personal data to any server. Only the chosen offer and batch are kept in your browser.'],
   terms: ['Terms and conditions', 'Demonstration site. No services are sold and no contract is formed.'],
   refunds: ['Refund policy', 'No payments are collected. The creator must publish their own cancellation and refund terms before launch.'],
   wellness: ['Wellness disclaimer', 'Classes are for general wellbeing and are not medical advice. Speak to a qualified professional before starting if you have a health concern, and stop if something hurts.'],
