@@ -1,3 +1,5 @@
+import {Routine} from './routine';
+import {tr} from './preferences';
 import {loadCheckout,Result} from './pay';
 import { identity } from './identity';
 import { Component, afterNextRender, computed, inject, signal, DestroyRef } from '@angular/core';
@@ -9,13 +11,13 @@ import { BRAND } from './brand';
 import { Dashboard, Session, calendar, dashboard, future, localTime, reserve, student, when, withdraw } from './practice';
 
 @Component({
-  selector:'app-student',imports:[FormsModule,RouterLink],templateUrl:'./student.html'
+  selector:'app-student',imports:[FormsModule,RouterLink,Routine],templateUrl:'./student.html'
 })
 export class Student {
   live=environment.live;
   brand=BRAND;
   email=''; code=''; requested=signal(false);
-  private key='';
+  tr=tr; protected key='';
   data=signal<Dashboard|null>(null);
   busy=signal(false);
   note=signal('');

@@ -1,44 +1,45 @@
 <section class="wrap block practice">
-  <p class="eyebrow">{{ brand.fullName }} · Student space</p>
+  <p class="eyebrow">{{ brand.fullName }} · {{tr('Student space','विद्यार्थी क्षेत्र')}}</p>
   @if (!live) { <p class="note">Interactive demo · Sample bookings reset when you reload. No messages or payments.</p> }
   <p role="status" aria-live="polite">{{ note() }}</p>
   @if (data(); as me) {
-    <div class="student-welcome"><div><h1>Your <em>practice.</em></h1>
-      <p>{{ upcoming().length }} upcoming · {{ done() }} lessons completed</p></div>
+    <div class="student-welcome"><div><h1>@if(tr('en','hi')==='en'){Your <em>practice.</em>}@else{आपका अभ्यास}</h1>
+      <p>{{ upcoming().length }} {{tr('upcoming','आगामी')}} · {{ done() }} {{tr('lessons completed','पाठ पूरे')}}</p></div>
       <img [src]="brand.photos.challenge" alt="" width="148" height="176" />
     </div>
     <div class="tools">
       <span>{{ me.email }}</span>
-      <button class="link" (click)="reload()" [disabled]="busy()">Refresh</button>
-      @if (live) { <button class="link" (click)="logout()" [disabled]="busy()">Sign out</button> }
+      <button class="link" (click)="reload()" [disabled]="busy()">{{tr('Refresh','रीफ़्रेश')}}</button>
+      @if (live) { <button class="link" (click)="logout()" [disabled]="busy()">{{tr('Sign out','साइन आउट')}}</button> }
     </div>
+    @if(live){<app-routine [token]="key" [sessions]="me.bookings" [completed]="done()" />}
     @if(me.pass?.plan){ <p>{{ me.pass?.plan }} membership · Active through {{ me.pass?.expiry }} IST</p> }
     @if(me.billing?.credits){<p>Private coaching · {{me.billing?.credits}} available credits</p>}
     @for(f of me.billing?.frozen;track f.plan){<p>{{f.plan}} pass frozen since {{f.since}}. Contact your instructor to resume.</p>}
-    <h2>Coming up</h2>
+    <h2>{{tr('Coming up','आगामी कक्षाएँ')}}</h2>
     @for (s of upcoming(); track s.id) {
       <article>
-        <div><p class="eyebrow">{{ s.state === 'waiting' ? 'Waitlist' : 'Confirmed' }}</p>
+        <div><p class="eyebrow">{{ s.state === 'waiting' ? tr('Waitlist','प्रतीक्षा सूची') : tr('Confirmed','पुष्टि हुई') }}</p>
           @if(s.personal){<small>Private invitation</small>}<h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
           @if (local) { <small>Your time · {{ localTime(s.starts) }}</small> }
         </div>
         <div class="tools">
-          @if (s.meeting) { <a class="btn" [href]="s.meeting" target="_blank" rel="noreferrer">Join class</a> }
+          @if (s.meeting) { <a class="btn" [href]="s.meeting" target="_blank" rel="noreferrer">{{tr('Join class','कक्षा में जाएँ')}}</a> }
           @else if (s.state === 'booked' && live) { <small>Join here 15 minutes before class</small> }
-          @if (s.state === 'booked') { <button class="link" (click)="calendar(s)">Add to calendar</button> }
+          @if (s.state === 'booked') { <button class="link" (click)="calendar(s)">{{tr('Add to calendar','कैलेंडर में जोड़ें')}}</button> }
           @if (future(s)) {
             @if (cancelling()===s.id) {
               <button class="link" [disabled]="busy()" (click)="cancel(s)">Confirm cancellation</button>
               <button class="link" (click)="cancelling.set(0)">Keep it</button>
             } @else {
-              <button type="button" class="link" (click)="move(s.id)">Reschedule</button>
-              <button class="link" (click)="cancelling.set(s.id)">Cancel</button>
+              <button type="button" class="link" (click)="move(s.id)">{{tr('Reschedule','समय बदलें')}}</button>
+              <button class="link" (click)="cancelling.set(s.id)">{{tr('Cancel','रद्द करें')}}</button>
             }
           }
         </div>
       </article>
     } @empty { <p>Choose your next class below.</p> }
-    <h2 id="available" tabindex="-1">Available sessions</h2>
+    <h2 id="available" tabindex="-1">{{tr('Available sessions','उपलब्ध कक्षाएँ')}}</h2>
     @if (moving()) {
       <p>Choose a new time. Your current place stays reserved until the switch succeeds.
         <button class="link" (click)="moving.set(undefined)">Stop rescheduling</button></p>
@@ -50,11 +51,11 @@
           @if(s.prepaid){<p>Uses one paid credit. <a class="link" routerLink="/programmes/personal-coaching">Buy coaching with your sign-in email</a></p>}
           <p>{{ s.available }} seats left · {{ s.waiting }} waiting</p></div>
         <button class="btn" [disabled]="busy() || (!!moving() && !s.available)" (click)="book(s)">
-          {{ moving() ? (s.available ? 'Move here' : 'Class full') : s.available ? (s.personal ? 'Accept invitation' : 'Reserve free') : 'Join waitlist' }}
+          {{ moving() ? (s.available ? tr('Move here','यह समय चुनें') : tr('Class full','कक्षा भरी है')) : s.available ? (s.personal ? tr('Accept invitation','निमंत्रण स्वीकारें') : tr('Reserve free','मुफ़्त बुक करें')) : tr('Join waitlist','प्रतीक्षा सूची में जुड़ें') }}
         </button>
       </article>
     } @empty { <p>No other dates are available. <a class="link" routerLink="/" fragment="classes">See the weekly timetable</a></p> }
-    <h2>My lessons</h2>
+    <h2>{{tr('My lessons','मेरे पाठ')}}</h2>
     @if (me.lessons.length) { <p>{{ done() }} of {{ me.lessons.length }} completed</p> }
     @if(live && me.lessons.length){
       <button class="link" [attr.aria-pressed]="savedOnly()" (click)="savedOnly.set(!savedOnly())">{{savedOnly()?'All lessons':'Favourites'}}</button>
@@ -69,8 +70,8 @@
             <video #player (loadedmetadata)="resume(player,l.seconds)" (timeupdate)="remember(l.id,player)" (pause)="remember(l.id,player,true)" (ended)="remember(l.id,player,true)" controls playsinline preload="metadata" style="max-width:100%;width:36rem" [src]="'/api/media/'+l.id" (error)="note.set('Playback unavailable. Reopen the lesson or contact the studio.')"></video>
             <button class="link" (click)="remember(l.id,player,true);playing.set(0)">Close video</button>
           } @else { <button class="link" (click)="play(l.id)" [disabled]="busy()">{{l.seconds?'Resume video':'Play private video'}}</button> }
-        } @else {<a class="link" [href]="l.url" target="_blank" rel="noreferrer">Watch lesson</a>}
-        @if (l.done) { <span>Completed</span> } @else { <button class="btn" [disabled]="busy()" (click)="complete(l.id)">Mark complete</button> }</div>
+        } @else {<a class="link" [href]="l.url" target="_blank" rel="noreferrer">{{tr('Watch lesson','पाठ देखें')}}</a>}
+        @if (l.done) { <span>Completed</span> } @else { <button class="btn" [disabled]="busy()" (click)="complete(l.id)">{{tr('Mark complete','पूरा हुआ')}}</button> }</div>
       </article>
       }
     } @empty { <p>Published lessons appear here after payment. <a class="link" routerLink="/" fragment="programmes">Explore programmes</a></p> }
@@ -193,15 +194,15 @@
   } @else if (live) {
     <div class="detail">
       <form (ngSubmit)="requested() ? login() : send()">
-        <h1>Welcome <em>back.</em></h1>
+        <h1>@if(tr('en','hi')==='en'){Welcome <em>back.</em>}@else{फिर से स्वागत है}</h1>
         @if(requestedPlan){<p>Sign in to review your selected plan under Membership and billing.</p>}
-        <p>Use your checkout email to find your programmes and reserve live classes.</p>
-        <label>Email address<input type="email" name="email" [(ngModel)]="email" required autocomplete="email" [readonly]="requested()" /></label>
+        <p>{{tr('Use your checkout email to find your programmes and reserve live classes.','अपने कार्यक्रम देखने और कक्षा बुक करने के लिए भुगतान वाला ईमेल डालें।')}}</p>
+        <label>{{tr('Email address','ईमेल पता')}}<input type="email" name="email" [(ngModel)]="email" required autocomplete="email" [readonly]="requested()" /></label>
         @if (requested()) {
-          <label>Six-digit code<input name="code" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
-          <button type="button" class="link" (click)="requested.set(false);code=''">Change email or request another code</button>
+          <label>{{tr('Six-digit code','छह अंकों का कोड')}}<input name="code" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+          <button type="button" class="link" (click)="requested.set(false);code=''">{{tr('Change email or request another code','ईमेल बदलें या नया कोड लें')}}</button>
         }
-        <button class="btn" type="submit" [disabled]="busy() || !email || (requested() && code.length!==6)">{{ requested() ? 'Sign in' : 'Email my code' }}</button>
+        <button class="btn" type="submit" [disabled]="busy() || !email || (requested() && code.length!==6)">{{ requested() ? tr('Sign in','साइन इन') : tr('Email my code','ईमेल पर कोड भेजें') }}</button>
       </form>
       <img [src]="brand.photos.portrait" alt="" />
     </div>

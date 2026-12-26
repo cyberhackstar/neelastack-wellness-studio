@@ -22,6 +22,7 @@ export class Manage {
   copy={...defaults};
   confirm=signal(0);
   panel=signal<{
+    reviews:{title:string;starts:string;stars:number;comments:string}[];
     blocks:Block[];
     contacts:{email:string;phone:string;requested:string;approved?:string}[];
     subscriptions:{email:string;plan:string;state:string;id:string}[];

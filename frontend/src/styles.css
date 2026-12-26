@@ -296,3 +296,25 @@ app-student .block { padding-top:2rem; }
 .asset-list button{overflow-wrap:anywhere}
 .asset-list img,.asset-field>img{height:6rem;width:100%;object-fit:contain}
 .asset-field>img{width:6rem;vertical-align:middle;margin-right:1rem}
+
+html[data-night=true] {
+  color-scheme:dark;
+  --ivory:#151e1b!important; --ink:#f6efe6!important; --sage:#2e423a!important; --sand:#42534c!important;
+  --forest:#cde4cf!important; --terra-ink:#f2b797!important; --terra:#d79877!important; --gold:#dec79e!important;
+}
+html[data-night=true] :is(input,select,textarea) { background:#1b2923;color:var(--ink); }
+.prefs { display:flex; align-items:center; gap:.5rem; }
+.prefs button { min-height:44px; min-width:44px; }
+.prefs button:last-child { font-size:1.4rem; }
+.links.open {max-height:calc(100dvh - 4rem);overflow:auto;}
+@media(min-width:1100px){.top .bar,.top .links{gap:clamp(.5rem,1vw,1.1rem)}}
+.routine {margin-block:1.5rem;padding:clamp(1rem,3vw,2rem);border:1px solid var(--sand);border-radius:1rem}
+.routine small {display:block;margin-block:.75rem}
+.routine details {border-top:1px solid var(--sand);padding-block:.75rem;}
+.routine summary {cursor:pointer;font:1.55rem var(--serif);color:var(--forest)}
+.routine details[open] summary {margin-bottom:1rem}
+.routine button[aria-pressed] {border-radius:1.5rem;padding:.5rem .7rem;min-width:44px;min-height:44px}
+.routine button[aria-pressed=true]{background:var(--forest);color:var(--ivory)}
+.routine .practice-day {display:grid;grid-template-columns:5rem 1fr;padding-block:.4rem}
+.routine [role=timer]{font:3rem var(--serif);margin-top:1rem;font-variant-numeric:tabular-nums}
+.routine .awards {color:var(--terra-ink);margin-bottom:.75rem}

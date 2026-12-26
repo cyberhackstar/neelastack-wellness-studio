@@ -25,7 +25,11 @@ class StudioTools {
 
     @GetMapping("/admin/tools")
     Map<String,Object> tools(){
-        return Map.of("blocks",db.queryForList("SELECT * FROM editorial ORDER BY position,id"),
+        return Map.of("reviews",db.queryForList("""
+            SELECT p.title,p.starts,v.stars,v.comments FROM class_review v
+            JOIN reservation r ON r.id=v.reservation_id JOIN practice p ON p.id=r.practice_id
+            WHERE NOT p.cancelled ORDER BY v.updated DESC LIMIT 100
+            """),"blocks",db.queryForList("SELECT * FROM editorial ORDER BY position,id"),
             "contacts",db.queryForList("SELECT email,phone,approved,requested::text AS requested FROM reminder_choice ORDER BY reminder_choice.requested DESC"),
             "subscriptions",db.queryForList("""
                 SELECT c.id,c.email,c.plan,c.state,c.created_at,max(r.paid_until) AS through_date

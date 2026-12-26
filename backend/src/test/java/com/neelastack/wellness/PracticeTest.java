@@ -39,6 +39,34 @@ class PracticeTest {
         assertThrows(ResponseStatusException.class,()->access.student(key));
     }
 
+    @Autowired StudentPractice routine;
+    @Test @org.springframework.transaction.annotation.Transactional
+    void dailyPracticeAndReviewsBelongToTheStudent(){
+        for(String k:List.of("a","b"))
+            db.update("insert into student_session values (?,?,now()+interval '1 hour')",StudentAccess.hash(k),k+"@example.com");
+        var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        routine.save("a",new StudentPractice.Plan("habit","new",10,"135"));
+        routine.log("a"); routine.log("a");
+        for(int n:new int[]{1,4,5,6})db.update("insert into practice_log values('a@example.com',?)",today.minusDays(n));
+        var data=routine.routine("a");
+        assertEquals(5,data.get("total")); assertEquals(2,data.get("streak")); assertEquals(3,data.get("best"));
+        routine.journal("a",new StudentPractice.Note(today,"quiet morning"));
+        routine.remove("b",today);
+        assertTrue(routine.routine("a").get("notes").toString().contains("quiet morning"));
+        assertEquals(List.of(),routine.routine("b").get("notes"));
+        routine.remove("a",today);
+        assertEquals(List.of(),routine.routine("a").get("notes"));
+        long id=publish(2);
+        api.book("a",new PracticeController.Booking(id,null));
+        var feedback=new StudentPractice.Review(4,"Good pace");
+        assertThrows(ResponseStatusException.class,()->routine.review("a",id,feedback));
+        db.update("update practice set starts=now()-interval '2 hours' where id=?",id);
+        db.update("update reservation set state='attended' where practice_id=?",id);
+        assertThrows(ResponseStatusException.class,()->routine.review("b",id,feedback));
+        routine.review("a",id,feedback); routine.review("a",id,feedback);
+        assertEquals(1,((List<?>)routine.routine("a").get("reviews")).size());
+    }
+
     @Autowired PracticeController api;
     @Autowired StudentAccess access;
     @Autowired JdbcTemplate db;

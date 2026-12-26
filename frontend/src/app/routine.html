@@ -1,0 +1,71 @@
+<div class="routine">
+@if(data();as r){
+  <div class="tools">
+    <strong>{{r.streak}} {{tr('days in a row','दिन लगातार')}}</strong>
+    <span>{{tr('Best','सर्वश्रेष्ठ')}} · {{r.best}}</span>
+    <span>{{r.total}} {{tr('practice days','अभ्यास के दिन')}}</span>
+    @if(r.days.includes(r.today)){<span>✓ {{tr('Logged today','आज का अभ्यास दर्ज हुआ')}}</span>}
+    @else{<button class="btn small" [disabled]="busy()" (click)="load('practised')">{{tr('Log practice','अभ्यास दर्ज करें')}}</button>}
+  </div>
+  <small>{{tr('One day per date in India, including attendance and completed lessons.','भारत में हर तारीख एक बार गिनी जाती है। उपस्थिति और पूरे हुए पाठ भी शामिल हैं।')}}</small>
+  @if(r.total){<p class="awards">✧ {{tr('First step','पहला कदम')}} @if(r.best>=3){ · ✧ {{tr('Three in a row','लगातार तीन')}}} @if(r.best>=7){ · ✧ {{tr('Full week','पूरा सप्ताह')}}} @if(r.total>=30){ · ✧ {{tr('30 days','३० दिन')}}}</p>}
+  <details>
+    <summary>{{tr('My weekly plan','मेरी साप्ताहिक योजना')}}</summary>
+    @if(r.plan[0];as plan){
+      @for(d of week(r.today,plan);track d.iso){<div class="practice-day"><b>{{d.name}}</b>{{d.label}}</div>}
+      <p>{{plan.level==='new'?tr('Start slowly with breaks. Use the remaining time for quiet rest.','आराम लेते हुए धीरे शुरू करें। बचे समय में विश्राम करें।'):tr('Warm up, alternate movement with rest, then finish with quiet breathing.','वार्म अप करें, बीच में आराम लें और अंत में सहज साँस लें।')}}</p>
+    }
+    <form (ngSubmit)="load('routine',draft)">
+      <label>{{tr('What brings you here?','आपका लक्ष्य क्या है?')}}
+        <select name="goal" [(ngModel)]="draft.goal">
+          <option value="habit">{{tr('Build a habit','आदत बनाना')}}</option><option value="calm">{{tr('Find calm','शांति')}}</option>
+          <option value="mobility">{{tr('Move more freely','लचीलापन')}}</option><option value="strength">{{tr('Build strength','शक्ति')}}</option>
+        </select>
+      </label>
+      <label>{{tr('Experience','अनुभव')}}<select name="level" [(ngModel)]="draft.level"><option value="new">{{tr('Just starting','शुरुआत')}}</option><option value="regular">{{tr('Regular practice','नियमित अभ्यास')}}</option></select></label>
+      <label>{{tr('Minutes per day','रोज़ कितने मिनट')}}<input name="minutes" type="number" required min="3" max="60" step="1" [(ngModel)]="draft.minutes"></label>
+      <div class="tools">@for(d of days;track d){<button type="button" [attr.aria-pressed]="draft.weekdays.includes(d)" (click)="toggle(d)">{{weekday(d)}}</button>}</div>
+      <button class="btn" [disabled]="busy()||!draft.weekdays||draft.minutes<3||draft.minutes>60||draft.minutes%1!==0">{{tr('Save weekly plan','योजना सहेजें')}}</button>
+    </form>
+  </details>
+  <details>
+    <summary>{{tr('Guided meditation','निर्देशित ध्यान')}} @if(running()){ · {{clock()}}}</summary>
+    <div class="tools">@for(n of [1,3,5,10];track n){<button [disabled]="running()" [attr.aria-pressed]="duration===n" (click)="reset(n)">{{n}} {{tr('min','मिनट')}}</button>}</div>
+    <div role="timer">{{clock()}}</div>
+    <p aria-live="polite">{{guide()}}</p>
+    <button class="btn small" (click)="running()?pause():start()">{{running()?tr('Pause','रोकें'):left() && left()<duration*60?tr('Resume','जारी रखें'):tr('Start meditation','ध्यान शुरू करें')}}</button>
+    <button class="link" (click)="reset(duration)">{{tr('Reset','फिर से')}}</button>
+  </details>
+  <details>
+    <summary>{{tr('Private journal','निजी डायरी')}}</summary>
+    <p>{{tr('Only visible in your student account.','सिर्फ़ आपके विद्यार्थी खाते में दिखाई देगा।')}}</p>
+    <form (ngSubmit)="load('journal',{day,entry})">
+      <label>{{tr('Entry date','तारीख')}}<input type="date" name="day" [max]="r.today" [disabled]="busy()" [ngModel]="day" (ngModelChange)="day=$event;read()"></label>
+      <label>{{tr('How do you feel?','कैसा महसूस कर रहे हैं?')}}<textarea name="entry" rows="4" maxlength="1500" [disabled]="busy()" [(ngModel)]="entry"></textarea></label>
+      <button class="btn" [disabled]="busy()||!entry.trim()||!day||day>r.today">{{tr('Save entry','सहेजें')}}</button>
+    </form>
+    @for(n of r.notes;track n.day){
+      <button class="link" [disabled]="busy()" (click)="day=n.day;read()">{{n.day}}</button>
+      @if(n.day===day){<button class="link" [disabled]="busy()" (click)="erase()">{{tr('Delete entry','प्रविष्टि हटाएँ')}}</button>}
+    }
+  </details>
+  @if(eligible().length){
+    <details>
+      <summary>{{tr('Class feedback','कक्षा पर प्रतिक्रिया')}}</summary>
+      <p>{{tr('Shared with your instructor.','शिक्षक के साथ साझा किया जाएगा।')}}</p>
+      <form (ngSubmit)="load('reviews/'+rating,{stars,comments:comment})">
+        <select name="class" [attr.aria-label]="tr('Class','कक्षा')" [ngModel]="rating" (ngModelChange)="select($event)">
+          <option [ngValue]="0">{{tr('Choose a class','कक्षा चुनें')}}</option>
+          @for(b of eligible();track b.id){<option [ngValue]="b.id">{{b.title}} · {{b.starts.slice(0,10)}}</option>}
+        </select>
+        @if(rating){
+          <label>{{tr('Stars','सितारे')}}<select name="stars" [(ngModel)]="stars">@for(n of [5,4,3,2,1];track n){<option [ngValue]="n">{{n}} / 5</option>}</select></label>
+          <label>{{tr('Comments','सुझाव')}}<textarea name="comments" maxlength="600" [(ngModel)]="comment"></textarea></label>
+          <button class="btn" [disabled]="busy()">{{tr('Share feedback','प्रतिक्रिया भेजें')}}</button>
+        }
+      </form>
+    </details>
+  }
+}@else if(!busy()){<button class="link" (click)="load()">{{tr('Retry','फिर कोशिश करें')}}</button>}
+<p role="status">{{status()}}</p>
+</div>

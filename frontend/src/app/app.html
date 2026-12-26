@@ -7,11 +7,13 @@
         {{ brand.name }}
       </a>
       <nav class="links" [class.open]="menu()" id="nav" aria-label="Main">
-        <a routerLink="/">Home</a>
-        @for (n of nav; track n[1]) { <a routerLink="/" [fragment]="n[1]" (click)="menu.set(false)">{{ n[0] }}</a> }
-        <a routerLink="/student-login">Student Login</a>
+        <a routerLink="/">{{tr('Home','होम')}}</a>
+        @for (n of nav; track n[1]) { <a routerLink="/" [fragment]="n[1]" (click)="menu.set(false)">{{tr(n[0],labels[$index])}}</a> }
+        <a routerLink="/student-login">{{tr('Student Login','विद्यार्थी लॉगिन')}}</a>
+        <div class="prefs"><button (click)="language()">{{tr('हिन्दी','English')}}</button>
+          <button (click)="theme()" [attr.aria-label]="night()?tr('Light mode','लाइट मोड'):tr('Dark mode','डार्क मोड')">{{night()?'☀':'☾'}}</button></div>
       </nav>
-      <button class="btn small" (click)="reg.open('Free 14-Day Challenge')">Free trial</button>
+      <button class="btn small" (click)="reg.open('Free 14-Day Challenge')">{{tr('Free trial','मुफ़्त ट्रायल')}}</button>
       <button class="burger" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-controls="nav" aria-label="Menu"><span></span><span></span></button>
     </div>
   </header>

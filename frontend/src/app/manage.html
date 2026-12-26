@@ -2,6 +2,11 @@
   <p role="status">{{ message() }}</p>
   @if(panel();as p){
     <h2>Studio overview</h2>
+    <details><summary>Student feedback · {{p.reviews.length}}</summary>
+      @for(review of p.reviews;track $index){
+        <article><div><strong>{{review.title}} · {{review.stars}} / 5</strong><p>{{when(review.starts)}}</p><p>{{review.comments}}</p></div></article>
+      }@empty{<p>Feedback from attended sessions will appear here.</p>}
+    </details>
     <p>Last 30 days · {{ p.stats.leads }} enquiries and registrations · ₹{{ (p.stats.renewals/100).toLocaleString('en-IN') }} recurring payments after refunds</p>
     <p>{{ p.stats.members }} current members · {{ p.stats.invitations }} upcoming private slots</p>
     <details><summary>Attendance by class · last 30 days</summary>
