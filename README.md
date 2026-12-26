@@ -24,34 +24,51 @@ proxy) before collecting real details: the admin login uses HTTP Basic.
 - The demo build opens `/admin` with sample data and no password
 - Seats left: `GET /api/challenge/batches`
 - Batch capacity (demo value 30): the Seats tab in the studio
-- Class "Reserve" buttons record interest only; they do not book a dated seat
+- Weekly timetable enquiries are separate from dated reservations. Use Live studio to publish a date.
+
+## Payments (Razorpay)
+
+1. Put **test** keys and a random webhook secret (32+ characters) in `.env`, then `docker compose up -d --build`.
+2. In the Razorpay dashboard add a webhook to `https://your-domain/api/payments/webhook`
+   with the same secret and the events `payment.captured`, `order.paid`, `refund.created`, `refund.failed` and `refund.processed`.
+3. Make one test purchase and confirm it shows as `paid` in the studio. Exercise partial and full refunds, order retries, and delayed webhooks in test mode before considering live transactions.
+
+Online checkout covers three lesson programmes and personal coaching. Prices are stored in paise in PostgreSQL. The owner edits them in rupees under Brand & website. Membership checkout is available from the signed-in student space when a matching plan is configured. Start refunds in Razorpay or enable the studio controls below. Signed processed events update the order summary. Full refunds revoke access from that purchase. Partial refunds retain it. Other valid access such as a member pass still applies.
+
+### Payment reports
+
+Students can print a payment acknowledgement from Purchases after capture. It shows processed refunds and the net paid amount. The Payments tab in the studio supports search, a Needs review filter and a filtered CSV export. Each row represents an order with its latest studio refund request and total settled refunds. The summary excludes pending sales. It does not account for processing fees or taxes.
+
+### Checking payments and issuing refunds
+
+- Both switches default to false. Use test keys and a test database first. Recreate the backend after changing environment variables.
+- In Admin → Payments choose **Check Razorpay** to fetch payments and refund history. Set RECONCILE_ENABLED=true for batches of up to 12 orders every five minutes. This includes pending orders from the last seven days, purchases paid in the last 90 days and outstanding studio refund requests. Older orders can be checked manually.
+- Set REFUNDS_ENABLED=true to allow an authenticated instructor to request a normal refund. Choose a payment, enter at least ₹1 within the remaining balance and record an internal reason. Check the recipient and amount before confirming. Live keys move real money. The reason stays in the database.
+- A pending or unknown request blocks further submissions. Check the order again to sync its status by receipt. An unknown response may mean the provider accepted the refund. Never issue another refund to clear the hold. If no matching refund appears, verify the receipt and payment directly with Razorpay and escalate for manual review. No automatic refund POST retries are made.
+- A failed request can be replaced after verifying provider status. Reconcile any dashboard-initiated refunds before submitting another. Check learner access after both partial and full refunds. Confirm that replaying a webhook does not change the balance twice.
 
 ## Customise for a client
 
-- Content, prices, schedule, batches, photos: `frontend/src/app/brand.ts`
-- Colours and fonts: the tokens at the top of `frontend/src/styles.css`
-- Photos: put files in `frontend/public/photos/` and set their paths in `brand.ts`
-- Page titles (`app.routes.ts`), `index.html` metadata, the policy text and some
-  copy in `home.html` still contain the demo brand. Edit them by hand until the CMS exists.
+Use the [client setup checklist](docs/CLIENTS.md). Give each instructor a separate deployment, database, media directory, hostname and provider accounts. The live owner dashboard at /admin provides Brand & website for public settings and Live studio for copy, classes, passes and lessons. The standalone demo remains read-only for client settings.
 
-## Status
+## Student and instructor walkthrough
 
-| Phase | State |
-| --- | --- |
-| 1. Design system, homepage, programme pages, mobile | Built. Photography is placeholder illustration (see docs/photo-prompts.md) |
-| 2. Campaign pages, registration, booking | Partial: challenge page and link-in-bio; registration is local demo only |
-| 3. Student dashboard | Not started |
-| 4. Instructor admin | Partial: `/admin` for sign-ups, weekly classes and challenge seats. No content editing |
-| 5. Java 21 / Spring Boot backend, Razorpay, integrations | Partial: registration API, batch capacity, CSV export. No payments or messaging |
-| 6. Testing, performance, security, deployment | Unit tests for core logic only |
+1. Run the frontend alone to see sample bookings at `/student-login`. Demo changes stay in memory. Run Compose to exercise persistent registrations, payments and scheduling.
+2. Copy `.env.example` to `.env`. Set unique database and admin passwords and configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and MAIL_FROM with a STARTTLS mailbox. Keep secrets off GitHub. Recreate the backend after changing settings. Without SMTP, student sign-in is unavailable. No bypass code is provided.
+3. In `/admin` open Live studio. Publish a free class with an India date and time, duration, capacity and a Google Meet or Zoom link. Generate a Google Meet link if configured, or supply an existing meeting URL. Use distinct meeting links for each class. The weekly schedule and challenge are separate.
+4. Use a test inbox to sign in at `/student-login`. Codes last ten minutes with five attempts and a one-minute resend delay. Session tokens are tab-scoped for eight hours. Sign out to revoke the token. Restarting the single backend invalidates pending codes.
+5. Book with two test accounts on a one-seat class. Check confirmation, waitlist, cancellation, promotion and rescheduling. Verify the downloaded calendar entry. Refresh to see the join button from 15 minutes before start through the scheduled end. Check attendance from the roster after start.
+6. Publish a lesson in Live studio. Use the same email as a paid test order or grant a manual pass. Essential covers Yoga Foundations. Signature and Private include all lessons. The expiry is inclusive in India. Check renewal reminders, revocation and lesson progress. Completion certificates are self-reported and printable from the browser.
+7. Check queued confirmations, reminders and cancellations. Mail delivery runs once per minute on one backend and retries failed deliveries up to five times. Inspect the failed count in Live studio. Do not enable SMTP on a database with old test messages unless the recipients are approved.
+8. Leave PUBLIC_SITE_URL empty in previews. Set it to the final HTTPS origin and rebuild the web image to generate sitemap.xml, robots.txt, social image URLs, canonical tags and structured data. Inspect the output before indexing.
 
-Not yet done: OTP, dated class booking, email/WhatsApp, payments, sitemap, social preview
-images, structured data, Lighthouse and accessibility audits.
+## Studio operations and release
 
-## Phase 1 UAT checklist
+See [the operator guide](docs/STUDIO-RELEASE.md) for private appointments, hosted MP4 files, monthly billing, WhatsApp, content controls and isolated deployments.
 
-- [ ] Header menu opens and each link reaches its section
-- [ ] "What do you need today?" recommends a programme
-- [ ] Registration shows errors, then confirms and downloads a calendar file
-- [ ] All six programme pages open
-- [ ] Check on a real phone inside Instagram's in-app browser
+## Boundaries before client launch
+
+- Use a test deployment and test keys. Validate real email delivery, payment capture and refunds, mobile layouts, accessibility, performance, backups, data deletion and client policy text before accepting customers.
+- One-time checkout and recurring mandates are separate. Private sessions can require a prepaid credit. Printable invoices record payments and exclude tax calculations. External links are shareable.
+- Email is the account identifier. Check the checkout address carefully. Old purchases without an address need manual reconciliation. Keep automated reminders disabled until recipient consent and message templates have been verified.
+- Require owner email verification and create individual staff accounts. Review retention, backup recovery and client content before launch.

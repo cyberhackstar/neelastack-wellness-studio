@@ -1,21 +1,24 @@
 <a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
 @if (!bare()) {
-  <header class="top">
+  <header class="top" (keydown.escape)="closeMenu(burger)" (focusout)="leaveHeader($event)">
     <div class="wrap bar">
       <a routerLink="/" class="mark" [attr.aria-label]="brand.fullName + ' home'">
-        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22a11 11 0 0 1 22 0M2 26h28M16 6v-3" /><path d="M16 22c-6-3-6-9 0-13 6 4 6 10 0 13Z" /></svg>
-        {{ brand.name }}
+        @if(brand.logo){<img [src]="brand.logo" alt="" style="max-height:40px;max-width:80px;object-fit:contain">} @else {<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22a11 11 0 0 1 22 0M2 26h28M16 6v-3" /><path d="M16 22c-6-3-6-9 0-13 6 4 6 10 0 13Z" /></svg>}
+        <span>{{ brand.name }}</span>
       </a>
-      <nav class="links" [class.open]="menu()" id="nav" aria-label="Main">
-        <a routerLink="/">Home</a>
-        @for (n of nav; track n[1]) { <a routerLink="/" [fragment]="n[1]" (click)="menu.set(false)">{{ n[0] }}</a> }
-        <a routerLink="/student-login">Student Login</a>
+      <nav #navigation class="links" [class.open]="menu()" id="nav" aria-label="Main">
+        <a routerLink="/">{{tr('Home','होम')}}</a>
+        @for (n of nav; track n[1]) { <a routerLink="/" [fragment]="n[1]" (click)="menu.set(false)">{{tr(n[0],labels[$index])}}</a> }
+        <a routerLink="/student-login">{{tr('Student Login','विद्यार्थी लॉगिन')}}</a>
+        <div class="prefs"><button (click)="language()">{{tr('हिन्दी','English')}}</button>
+          <button (click)="theme()" [attr.aria-label]="night()?tr('Light mode','लाइट मोड'):tr('Dark mode','डार्क मोड')">{{night()?'☀':'☾'}}</button></div>
       </nav>
-      <button class="btn small" (click)="reg.open('Free 14-Day Challenge')">Free trial</button>
-      <button class="burger" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-controls="nav" aria-label="Menu"><span></span><span></span></button>
+      <button class="btn small" (click)="reg.open('Free 14-Day Challenge')">{{tr('Free trial','मुफ़्त ट्रायल')}}</button>
+      <button #burger class="burger" (click)="toggleMenu(navigation)" [attr.aria-expanded]="menu()" aria-controls="nav" aria-label="Menu"><span></span><span></span></button>
     </div>
   </header>
 }
+@if(!licence.active){<aside class="notice" role="status">{{tr('New enrolments are paused. Existing students can still sign in.','नए नामांकन रुके हैं। मौजूदा विद्यार्थी लॉगिन कर सकते हैं।')}} <a routerLink="/student-login">{{tr('Student Login','विद्यार्थी लॉगिन')}}</a></aside>}
 <main id="main" #main tabindex="-1"><router-outlet /></main>
 @if (!bare()) {
   <footer>
@@ -36,7 +39,7 @@
         <a routerLink="/legal/wellness">Wellness disclaimer</a>
       </nav>
     </div>
-    <p class="wrap legal">© 2027 {{ brand.fullName }}. Demonstration brand, fictional instructor and sample data. Crafted by Neelastack.</p>
+    <p class="wrap legal">© {{ brand.fullName }}. @if(brand.demo){Demonstration brand, fictional instructor, AI-generated images and sample data.} Crafted by Neelastack.</p>
   </footer>
 }
 <app-sheet />

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neelastack · Studios</title><link rel="stylesheet" href="/console.css"><script defer src="/console.js"></script></head>
+<body><header><strong>Neelastack</strong><span>Studio administration</span><button id="logout" hidden>Lock</button></header>
+<main>
+<form id="login"><h1>Studio access</h1><label>Operator key<input id="key" type="password" required autocomplete="off"></label><button>Unlock dashboard</button></form>
+<p role="status" id="status"></p>
+<div id="dashboard" hidden>
+<div class="line"><h1>Studios</h1><button id="refresh">Refresh</button><button id="new">+ Add studio</button></div>
+<div id="metrics"></div>
+<details id="applications"><summary>Instructor requests <span id="count"></span></summary>
+<p>Verify domain ownership and confirm the instructor's identity and email before approval. A trial starts on approval.</p>
+<section id="requests"></section></details>
+<details><summary>Operations history</summary><section id="events"></section></details>
+<div class="line"><input type="search" id="search" aria-label="Search studios" placeholder="Search name, instructor or domain"><select id="filter" aria-label="Status"><option>All statuses</option><option>Trial</option><option>Active</option><option>Expired</option><option>Suspended</option></select></div>
+<section id="rows"></section>
+<div class="line"><h2>Licence payments</h2><button id="record">Record payment</button></div>
+<p>Last 50 entries · Manual and verified subscription receipts in INR. Recording a payment does not extend a licence.</p>
+<section id="receipts"></section></div></main>
+<dialog id="editor"><form id="studio">
+<div class="line"><h2 id="title">New studio</h2><button type="button" class="close">Close</button></div>
+<p id="identity">Reserve a dedicated production deployment. Configure DNS and deploy separately.</p>
+<div class="pair"><label>Studio ID<input name="slug" required placeholder="lotus" maxlength="37"></label>
+<label>Loopback port<input type="number" name="port" min="1024" max="65535" required></label>
+<label>Custom domain<input name="domain" placeholder="yoga.example.com" required></label>
+<label>Owner email<input name="email" type="email" required></label>
+<label>Studio name<input name="name" maxlength="80" required></label>
+<label>Instructor<input name="instructor" maxlength="80" required></label>
+<label>Brand colour<input name="color" type="color" value="#284539"></label>
+<label>Plan<select name="plan"><option>Trial</option><option>Essential</option><option>Pro</option><option>Custom</option></select></label>
+<label>Monthly fee in ₹<input type="number" name="fee" min="0" max="10000000" value="0" required></label>
+<label>Valid through · India<input type="date" name="until" required></label></div>
+<fieldset><legend>Enabled features</legend><label><input type="checkbox" value="team"> Staff accounts</label><label><input type="checkbox" value="promotions"> Instagram promotions</label><label><input type="checkbox" value="automation"> Email follow-ups</label><label><input type="checkbox" value="push"> Browser reminders</label></fieldset>
+<label><input type="checkbox" name="suspended"> Suspend new business and restrict admin changes</label>
+<p class="error" role="alert"></p><button>Save studio</button>
+</form></dialog>
+<dialog id="payment"><form id="receipt">
+<div class="line"><h2>Record payment</h2><button type="button" class="close">Close</button></div>
+<label>Studio<select name="slug" required></select></label>
+<label>Amount received in ₹<input type="number" min="1" max="10000000" name="amount" required></label>
+<label>Received on<input type="date" name="date" required></label>
+<label>Unique receipt reference<input name="reference" maxlength="64" required></label>
+<p class="error" role="alert"></p><button>Save payment</button>
+</form></dialog></body></html>

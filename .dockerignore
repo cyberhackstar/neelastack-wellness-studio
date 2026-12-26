@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+**/node_modules
+**/target
+**/.angular
+**/dist
+frontend/screenshots
+
+private-media/

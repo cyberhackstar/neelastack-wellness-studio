@@ -3,7 +3,8 @@ WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
-RUN npm run build -- --configuration production,live
+ARG PUBLIC_SITE_URL
+RUN STUDIO_LIVE=1 npm run build -- --configuration production,live
 
 FROM nginx:alpine
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf

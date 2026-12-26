@@ -1,4 +1,10 @@
-# AI photo prompts (demo only)
+# Demo photography
+
+The fictional instructor and studio imagery were generated with AI. Replace them with approved client images before launch. These images do not document a real class or student endorsement.
+
+The hero uses 1122px and 640px widths with the same framing. When replacing it, update both files or clear `heroSmall`. The six square WebP covers are named after programme slugs and also appear in the practice selector. Update both PROGRAMMES and NEEDS for custom paths. Empty photo paths restore line art. The closing banner uses a 3:1 landscape photo with the subject on the right.
+
+## Art direction
 
 Start every prompt with the same description so the instructor stays consistent.
 If your image tool supports a reference image, reuse the first result for the others.

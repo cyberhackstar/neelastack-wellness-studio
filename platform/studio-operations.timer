@@ -1,0 +1,10 @@
+[Unit]
+Description=Reconcile studio subscriptions and run due checks
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=15min
+Unit=studio-operations.service
+
+[Install]
+WantedBy=timers.target

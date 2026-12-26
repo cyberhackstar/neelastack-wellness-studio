@@ -1,0 +1,142 @@
+<section class="practice">
+<div class="design-head">
+  <h2>Brand & website</h2>
+  <button class="btn small" (click)="showPreview(viewer,frame)">Preview website</button>
+</div>
+<dialog #viewer class="site-view" (close)="clearPreview(frame)" aria-label="Website preview">
+  <div class="preview-tools">
+    <strong>Homepage preview</strong>
+    <button class="link" [attr.aria-pressed]="!desktop()" (click)="desktop.set(false)">Phone</button>
+    <button class="link" [attr.aria-pressed]="desktop()" (click)="desktop.set(true)">Desktop</button>
+    <button class="btn small" autofocus (click)="viewer.close()">Close preview</button>
+  </div>
+  <p>Scroll to review your draft. Links and sign-ups are disabled.</p>
+  <div class="preview-viewport" [class.wide]="desktop()"><iframe #frame title="Unpublished homepage" referrerpolicy="no-referrer"></iframe></div>
+</dialog>
+<div class="launch">
+  <div class="design-head"><strong>Website setup · {{completed()}} of {{checklist.length}}</strong>
+    <span>{{dirty()?'Unpublished changes':'Saved version '+identity.revision}}</span></div>
+  <div class="launch-steps">
+    @for(item of checklist;track item.title){
+      <button (click)="jump(item.section)"><span aria-hidden="true">{{ready(item.keys)?'✓':'○'}}</span> {{item.title}}<span class="sr-only">{{ready(item.keys)?' complete':' incomplete'}}</span></button>
+    }
+  </div>
+  <small>Check each section before launch. Edit your biography and social links in Live studio.</small>
+</div>
+<h3>Choose a theme</h3>
+<div class="theme-row" role="group" aria-label="Studio themes">
+@for(t of themes;track t[0]){
+  <button type="button" (click)="apply(t)" [attr.aria-pressed]="active(t)">
+    <span [style.background]="t[3]" [style.color]="t[1]">Aa<i [style.background]="t[2]"></i><i [style.background]="t[4]"></i></span>{{t[0]}}
+  </button>
+}
+</div>
+<div class="studio-preview" [style.background]="fields['ivory']" [style.color]="fields['forest']">
+  <small>{{fields['name']}} · {{fields['instructor']}}</small>
+  <h2>{{fields['headline']}} <em [style.color]="fields['terra']">{{fields['emphasis']}}</em></h2>
+  {{fields['tagline']}}
+</div>
+@if(lowContrast().length){<p role="status" class="note">Low contrast against your background · {{lowContrast().join(', ')}}. Adjust these colours in Palette.</p>}
+<form (ngSubmit)="save()" (input)="changed()">
+@for(group of sections;track $index){
+  <details [id]="'profile-'+$index" [open]="$first"><summary>{{group.name}}</summary>
+    <div class="setting-grid">
+    @for(item of group.inputs;track item[0]){
+      <label>{{item[1]}}
+      @if(item[2]==='textarea'){
+        <textarea rows="5" [name]="item[0]" [(ngModel)]="fields[item[0]]" maxlength="4000"></textarea>
+      } @else if(item[2]==='url'){
+        <input type="text" placeholder="Paste HTTPS URL or choose a photo" [name]="item[0]" [(ngModel)]="fields[item[0]]">
+      } @else {
+        <input [attr.name]="item[0]" [type]="item[2]||'text'" [name]="item[0]" [(ngModel)]="fields[item[0]]" [required]="item[2]!=='url'" [attr.min]="item[2]==='number'?10:null" [attr.max]="item[2]==='number'?(item[0]==='minutes'?180:999999):null">
+      }</label>
+      @if(item[2]==='url'){
+        <div class="asset-field">
+          @if(fields[item[0]]?.startsWith('/api/photos/')){<img [src]="fields[item[0]]" alt="Selected photo">}
+          <button type="button" class="link" (click)="target.set(target()===item[0]?'':item[0])">{{target()===item[0]?'Close library':'Choose or upload'}} · {{item[1]}}</button>
+          @if(target()===item[0]){<studio-library [image]="true" (selected)="selectPhoto($event)" />}
+        </div>
+      }
+    }
+    </div>
+  </details>
+}
+<label><input type="checkbox" style="width:auto" name="rewards" [(ngModel)]="rewards"> Offer the introductory course when a student reaches the referral target below through distinct referred buyers with fully paid, unrefunded orders. Turning this off ends referral access.</label>
+<label><input type="checkbox" style="width:auto" name="published" [(ngModel)]="published"> Remove demo notices and sample testimonials. Requires approved hero, portrait and four policies. Review all other media and content first.</label>
+<p>Saving updates public prices for new orders. Match new membership rates to the configured Razorpay plans before saving. Existing purchases keep their original amount.</p>
+<div class="tools"><button type="button" class="btn ghost" (click)="showPreview(viewer,frame)">Review draft</button>
+<button class="btn" [disabled]="busy()">Publish settings</button></div>
+<p role="status">{{note()}}</p>
+<a class="link" href="/" target="_blank" rel="noopener">View website ↗</a>
+</form>
+@if(enabled.has('automation')){<details><summary>Automatic email follow-ups</summary>
+@if(delivery();as d){
+  <p>Only new registrations and checkouts with explicit permission qualify. Disabling a reminder cancels outstanding schedules.</p>
+  @if(!d.ready){<p>Configure an HTTPS site address and outgoing mail before enabling.</p>}
+  <label><input style="width:auto" type="checkbox" [(ngModel)]="d.options.recovery" [disabled]="!d.ready && !d.options.recovery"> One unfinished checkout reminder after two hours</label>
+  <label><input style="width:auto" type="checkbox" [(ngModel)]="d.options.challenge" [disabled]="!d.ready && !d.options.challenge"> One membership invitation 14 days after challenge start or registration, whichever is later</label>
+  <label><input style="width:auto" type="checkbox" [(ngModel)]="d.options.interest" [disabled]="!d.ready && !d.options.interest"> One email after 24 hours for unanswered programme enquiries with permission</label>
+  <button class="btn" (click)="deliverySettings(true)">Save follow-up settings</button>
+  <p>{{d.stats.due}} due for review · {{d.stats.sent}} sent to mail server · {{d.stats.uncertain}} uncertain</p>
+}
+<p role="status">{{deliveryNote()}}</p></details>
+}
+@if(stats(); as data){
+<details><summary>Instagram campaigns and referral rewards</summary>
+@if(enabled.has('promotions')){<p>Publish a scheduled card on your link-in-bio page. Its share link puts that card first.</p>
+<form (ngSubmit)="updateMarketing(promo)" ngNativeValidate>
+<label>Campaign tag<input name="tag" required [readonly]="editing" pattern="[a-z0-9_\-]{2,48}" placeholder="morning_flow" [(ngModel)]="promo.tag"></label>
+<label>Card headline<input name="headline" required maxlength="70" [(ngModel)]="promo.headline"></label>
+<label>Short caption<textarea name="caption" maxlength="180" [(ngModel)]="promo.caption"></textarea></label>
+<label>Destination<select name="destination" [(ngModel)]="promo.destination" (ngModelChange)="promo.coupon=null">
+<option value="challenge">Free challenge</option>
+@for(item of programmes;track item.slug){<option [value]="item.slug">{{item.name}}</option>}
+</select></label>
+@if(promo.destination!=='challenge'){
+<label>Coupon<select name="coupon" [(ngModel)]="promo.coupon"><option [ngValue]="null">No discount</option>
+@for(o of data.offers;track o.code){<option [value]="o.code">{{o.code}} · {{o.percent}}% through {{o.ends}}</option>}
+</select></label>}
+<label>First day in India<input required type="date" name="from" [(ngModel)]="promo.starts"></label>
+<label>Last day in India<input required type="date" name="until" [min]="promo.starts" [(ngModel)]="promo.ends"></label>
+<label><input type="checkbox" style="width:auto" name="published" [(ngModel)]="promo.published"> Publish during these dates</label>
+<button class="btn" [disabled]="saving()">Save campaign</button>
+@if(editing){<button type="button" class="link" (click)="editPromo()">Cancel editing</button>}
+</form>
+@for(item of data.promotions;track item.tag){
+<article><div><strong>{{item.headline}}</strong><p>{{item.live?'Live':item.published?'Outside active dates':'Draft'}} · {{item.starts}} – {{item.ends}}</p>
+<label>Instagram link<input readonly [value]="link(item.tag)" (click)="$any($event.target).select()"></label></div>
+<div class="tools"><button class="link" (click)="editPromo(item)">Edit campaign</button><button class="link" (click)="copyLink(item.tag)">Copy link</button></div></article>
+}
+}
+<form (ngSubmit)="updateMarketing()" ngNativeValidate>
+<label>Distinct buyers needed for referral access<input type="number" name="target" min="1" max="20" required [(ngModel)]="data.target"></label>
+<p>{{data.earned}} students meet the saved target. Changing it immediately recalculates access when rewards are enabled.</p>
+<button class="btn" [disabled]="saving()">Save reward target</button>
+</form><p role="status">{{marketing()}}</p></details>
+<details><summary>Discounts and campaign performance</summary>
+<form (ngSubmit)="growth('POST')" ngNativeValidate>
+<label>Reusable code · all one-time purchases<input name="coupon" required pattern="[A-Z0-9]{3,20}" [(ngModel)]="offer.code"></label>
+<label>Discount %<input name="percent" type="number" min="1" max="80" required [(ngModel)]="offer.percent"></label>
+<label>Starts (India) · blank for immediate use<input type="date" name="starts" [(ngModel)]="offer.starts"></label>
+<label>Valid through (India)<input type="date" required name="ends" [(ngModel)]="offer.ends"></label>
+<button class="btn">Save offer</button></form>
+@for(o of data.offers;track o.code){<p>{{o.code}} · {{o.percent}}% · {{o.uses}} paid uses · {{o.starts || "Immediate"}} through {{o.ends}} <button class="link" (click)="growth('DELETE','/'+o.code)">Disable</button></p>}
+<h3>Last 30 days · One-time checkout</h3>
+<h3>Last 30 days</h3><p>Visits count tagged arrivals. Registrations include challenges and enquiries. Paid orders include partial refunds. Totals use one-time orders only.</p>
+<button class="link" (click)="growth()">Refresh results</button>
+@for(c of data.campaigns;track $index){
+  <article><strong>{{c.source}} · {{c.campaign}}</strong><span>{{c.hits}} visits · {{c.registrations}} registrations · {{c.orders}} orders · {{c.paid}} paid · {{c.orders?(100*c.paid/c.orders).toFixed(1):0}}% checkout conversion · ₹{{(c.net/100).toFixed(2)}} after refunds</span></article>
+}
+</details>}
+@if(enabled.has('team')){<details><summary>Team access</summary>
+<p>Sales can view and mark leads. Scheduling manages the weekly timetable and batch capacity. Staff sign in using passwords and emailed codes.</p>
+@for(s of staff();track s.username){
+  <p>{{s.username}} · {{s.email}} · {{s.role}} <button class="link" (click)="team('DELETE','/'+s.username)">Remove access</button></p>
+}
+<form (ngSubmit)="team('POST')">
+<label>Staff username<input name="user" required pattern="[a-z][a-z0-9_\-]{2,39}" [(ngModel)]="user.username"></label>
+<label>Staff email<input type="email" name="email" required [(ngModel)]="user.email"></label>
+<label>Initial password · 14+ characters<input type="password" autocomplete="new-password" name="password" required minlength="14" [(ngModel)]="user.password"></label>
+<label>Permissions<select name="role" [(ngModel)]="user.role"><option value="SALES">Sales</option><option value="SCHEDULE">Scheduling</option></select></label>
+<button class="btn">Add team member</button></form></details>}
+</section>

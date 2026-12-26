@@ -1,30 +1,71 @@
-<div class="studio">
-  <header>
-    <h1>{{ brand.name }} studio</h1>
-    @if (signedIn()) { <button class="link" (click)="signOut()">Sign out</button> } @else { <a class="link" routerLink="/">Website</a> }
+<div class="studio" [class.workbench]="signedIn()">
+  <header class="studio-top">
+    <div class="studio-name">
+      @if(brand.logo){<img [src]="brand.logo" alt="">}
+      @else{<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 30h32M8 25a12 12 0 0 1 24 0M20 4v5M5 12l4 4m26-4-4 4M11 35h18"/></svg>}
+      <h1>{{ identity.fields['name'] || brand.name }}</h1>
+    </div>
+    <div class="tools">
+      <a class="link" routerLink="/" target="_blank" rel="noopener">Website ↗</a>
+      @if (signedIn()) { <button class="link" (click)="signOut()">Sign out</button> }
+    </div>
   </header>
   @if (!live) { <p class="banner">Demonstration: sample data. Nothing is saved or sent.</p> }
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
 
   @if (!signedIn()) {
+    <div class="studio-entry">
+    <img [src]="brand.photos.portrait" alt="" width="500" height="620">
     <form [formGroup]="login" (ngSubmit)="signIn()">
+      <p class="eyebrow">Instructor workspace</p>
+      <h2>{{verify()?'Check your email':'Welcome back'}}</h2>
       @if (live) {
         <label>User name<input formControlName="user" autocomplete="username" /></label>
         <label>Password<input formControlName="password" type="password" autocomplete="current-password" /></label>
+        @if(verify()){<label>Administrator email code<input formControlName="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><p>Check your inbox. Leave blank to resend after a minute.</p>}
       }
       <button class="btn" type="submit" [disabled]="busy()">{{ live ? 'Sign in' : 'Open demo studio' }}</button>
-    </form>
+    </form></div>
   } @else {
-    <nav class="days" aria-label="Studio sections">
-      <button [attr.aria-pressed]="tab() === 'signups'" (click)="tab.set('signups')">Sign-ups ({{ fresh() }} new)</button>
-      <button [attr.aria-pressed]="tab() === 'classes'" (click)="tab.set('classes')">Classes</button>
-      <button [attr.aria-pressed]="tab() === 'seats'" (click)="tab.set('seats')">Seats</button>
-    </nav>
-
-    @switch (tab()) {
+    <div class="workspace">
+      <nav aria-label="Studio sections" class="studio-rail">
+        @for(section of visibleSections();track section[0]){
+          <button [attr.aria-pressed]="tab()===section[0]" (click)="tab.set(section[0])">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="section[2]"/></svg>
+            {{section[1]}}
+          </button>
+        }
+      </nav>
+      <div class="work-area">
+      @if(role()==='OWNER'){
+        <div class="overview">
+          <div class="overview-title"><p class="eyebrow">{{date}} · IST</p><h2>At a glance</h2></div>
+          <div class="metrics">
+            <div><span>Sign-ups</span><strong>{{signUps().length}}</strong><small>{{fresh()}} new</small></div>
+            <div><span>Orders</span><strong>{{orders().length}}</strong><small>One-time</small></div>
+            <div><span>Net collected</span><strong>₹{{collected().toLocaleString('en-IN')}}</strong><small>After refunds, before fees</small></div>
+          </div>
+          @if(live && tab()==='signups' && identity.fields['published']!=='yes'){
+            <button class="setup-link" (click)="tab.set('settings')"><span>Finish setting up your website</span><span aria-hidden="true">→</span></button>
+          }
+        </div>
+      }
+      @if(live && role()==='OWNER'){
+        <div [hidden]="tab()!=='settings'">
+          @defer (when tab()==='settings'){
+            <studio-settings (pending)="savingDraft.set($event)" />
+          } @loading {<p role="status">Opening website settings…</p>}
+          @error {<p role="alert">Could not open settings. Refresh to retry.</p>}
+        </div>
+      }
+      @switch (tab()) {
+      @case ('desk'){@defer (on immediate){<studio-desk />} @loading {<p role="status">Loading today’s sessions…</p>} @error {<p role="alert">Could not load sessions. Refresh to retry.</p>} }
+      @case ('practice') { @defer (on immediate){<app-manage />} @loading {<p role="status">Opening the studio…</p>} @error {<p role="alert">Could not load the studio. Refresh to retry.</p>} }
       @case ('signups') {
+        <h2>Sign-ups</h2>
         <div class="tools">
-          <input type="search" aria-label="Search sign-ups" placeholder="Search name, phone or offer" (input)="search.set($any($event.target).value)" />
+          @if(live){<button class="link" [attr.aria-pressed]="dueOnly()" (click)="dueOnly.set(!dueOnly())">{{dueOnly()?'Show all':'Follow-ups due ('+dueCount()+')'}}</button>}
+          <input type="search" [value]="search()" aria-label="Search sign-ups" placeholder="Search name, phone or offer" (input)="search.set($any($event.target).value)" />
           <button class="btn small ghost" (click)="refresh()" [disabled]="busy()">Refresh</button>
           <button class="btn small ghost" (click)="exportCsv()">CSV</button>
         </div>
@@ -37,10 +78,31 @@
                 <p>{{ s.phone }} · {{ s.createdAt.slice(0, 10) }}</p>
               </div>
               <div class="row">
+                @if(live){<button class="link" (click)="openLead(s)">Follow up</button>}
                 <a class="link" [href]="whatsapp(s.phone)" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                <button class="link" (click)="mark(s)" [disabled]="busy()">{{ s.status === 'new' ? 'Mark contacted' : 'Mark new' }}</button>
-                <button class="link" (click)="erase(s)" [disabled]="busy()">Delete</button>
+                @if(!leads().has(s.id)){<button class="link" (click)="mark(s)" [disabled]="busy()">{{ s.status === 'new' ? 'Mark contacted' : 'Mark new' }}</button>}
+@if(role()==='OWNER'){                 <button class="link" (click)="erase(s)" [disabled]="busy()">Delete</button> }
               </div>
+              @if(leads().get(s.id);as lead){
+                <p>{{lead.stage}} · {{lead.actor}} @if(lead.due){ · {{lead.pending?'Due now':'Next'}} {{lead.due}} }</p>
+                <p>{{lead.note}}</p>
+              }
+              @if(draft();as editLead){
+                @if(editLead.id===s.id){
+                  <form (ngSubmit)="saveLead(editLead)">
+                    <label>Lead stage<select name="stage" [(ngModel)]="editLead.stage">
+                      <option>New</option><option>Contacted</option><option>Trial booked</option><option>Joined</option><option>Closed</option>
+                    </select></label>
+                    @if(editLead.stage!=='Closed' && editLead.stage!=='Joined'){
+                      <label>Next follow-up in India<input type="date" name="due" [(ngModel)]="editLead.due"></label>
+                    }
+                    <label>Internal note<textarea rows="3" maxlength="800" name="note" [(ngModel)]="editLead.note"></textarea></label>
+                    <small>Visible to sales staff and the owner. Saving sends no messages.</small>
+                    <button class="btn" [disabled]="busy()">Save follow-up</button>
+                    <button class="link" type="button" (click)="draft.set(null)">Cancel</button>
+                  </form>
+                }
+              }
             </li>
           } @empty { <li>No sign-ups to show.</li> }
         </ul>
@@ -73,6 +135,30 @@
           } @empty { <li>No classes yet.</li> }
         </ul>
       }
+      @case ('payments') {
+        <div class="tools">
+          <input type="search" aria-label="Search payments" placeholder="Student, phone, order or payment" [value]="orderSearch()" (input)="orderSearch.set($any($event.target).value)" />
+          <select aria-label="Filter payments" [value]="orderFilter()" (change)="orderFilter.set($any($event.target).value)">
+            <option value="all">All orders</option><option value="pending">Pending</option>
+            <option value="paid">Paid</option><option value="partial">Partly refunded</option>
+            <option value="refunded">Fully refunded</option><option value="review">Needs review</option>
+          </select>
+          <button class="btn small ghost" (click)="exportOrders()">Export payments</button>
+        </div>
+        <p>{{ visibleOrders().length }} orders · Captured {{ money(totals().gross) }} · Refunded {{ money(totals().refunds) }} · Net {{ money(totals().net) }} before fees</p>
+        <button class="btn small ghost" (click)="refresh()" [disabled]="busy()">Refresh</button>
+        <ul>
+          @for (o of visibleOrders(); track o.orderId) {
+            <li>
+              <div><strong>{{ o.name }}</strong> <span class="tag">{{ o.status }}</span>
+                <p>{{ o.slug }} · ₹{{ o.amount / 100 }}</p>
+                <p>{{ o.orderId }} · {{ o.paymentId }}</p>@if(o.refunded){ <p>Refunded ₹{{ o.refunded / 100 }}</p> }<p>{{ o.phone }} · {{ o.createdAt.slice(0, 10) }}</p>
+                @if(live){ <app-refund [order]="o" (changed)="refresh()" /> }</div>
+            </li>
+          } @empty { <li>No payments yet.</li> }
+        </ul>
+        <p class="note">"Pending" means no confirmed money. Check the Razorpay dashboard. Processed refunds appear after webhook delivery.</p>
+      }
       @case ('seats') {
         <ul>
           @for (b of seats(); track b.id) {
@@ -87,5 +173,6 @@
         </ul>
       }
     }
+    </div></div>
   }
 </div>

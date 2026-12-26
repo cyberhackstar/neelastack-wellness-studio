@@ -13,13 +13,54 @@ services:
       retries: 12
     restart: unless-stopped
   backend:
+    volumes:
+      - uploads:/uploads
+      - ${MEDIA_DIRECTORY:-./private-media}:/media:ro
     build:
       context: .
       dockerfile: deploy/api.Dockerfile
     environment:
+      MANAGED_STAGE: ${MANAGED_STAGE:-production}
+      MANAGED_DOMAIN: ${MANAGED_DOMAIN:-}
+      MANAGED_STUDIO: ${MANAGED_STUDIO:-}
+      PUSH_PUBLIC_KEY: ${PUSH_PUBLIC_KEY:-}
+      PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}
+      PUSH_CONTACT: ${PUSH_CONTACT:-}
+      UPLOAD_QUOTA_MB: ${UPLOAD_QUOTA_MB:-5120}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       DB_URL: jdbc:postgresql://db:5432/wellness
       DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      PLAN_ESSENTIAL_QUARTERLY: ${PLAN_ESSENTIAL_QUARTERLY:-}
+      PLAN_ESSENTIAL_ANNUAL: ${PLAN_ESSENTIAL_ANNUAL:-}
+      PLAN_SIGNATURE_QUARTERLY: ${PLAN_SIGNATURE_QUARTERLY:-}
+      PLAN_SIGNATURE_ANNUAL: ${PLAN_SIGNATURE_ANNUAL:-}
+      PLAN_PRIVATE_QUARTERLY: ${PLAN_PRIVATE_QUARTERLY:-}
+      PLAN_PRIVATE_ANNUAL: ${PLAN_PRIVATE_ANNUAL:-}
+      MEET_CLIENT_ID: ${MEET_CLIENT_ID:-}
+      MEET_CLIENT_SECRET: ${MEET_CLIENT_SECRET:-}
+      MEET_REFRESH_TOKEN: ${MEET_REFRESH_TOKEN:-}
+      PLAN_ESSENTIAL: ${PLAN_ESSENTIAL:-}
+      PLAN_SIGNATURE: ${PLAN_SIGNATURE:-}
+      PLAN_PRIVATE: ${PLAN_PRIVATE:-}
+      WA_ENABLED: ${WA_ENABLED:-}
+      WA_GRAPH_VERSION: ${WA_GRAPH_VERSION:-}
+      WA_PHONE_ID: ${WA_PHONE_ID:-}
+      WA_TOKEN: ${WA_TOKEN:-}
+      WA_TEMPLATE: ${WA_TEMPLATE:-}
+      WA_LANGUAGE: ${WA_LANGUAGE:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      REFUNDS_ENABLED: ${REFUNDS_ENABLED:-false}
+      SPRING_TASK_SCHEDULING_POOL_SIZE: "2"
+      RECONCILE_ENABLED: ${RECONCILE_ENABLED:-false}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
     depends_on:
       db:
         condition: service_healthy
@@ -28,10 +69,13 @@ services:
     build:
       context: .
       dockerfile: deploy/web.Dockerfile
+      args:
+        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
     ports:
       - "127.0.0.1:${WEB_PORT:-8088}:80"
     depends_on:
       - backend
     restart: unless-stopped
 volumes:
+  uploads:
   db:

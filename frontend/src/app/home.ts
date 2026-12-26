@@ -1,3 +1,5 @@
+import {tr} from './preferences';
+import { Block, blocks, content, defaults, listDates, Session, when } from './practice';
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../environments/environment';
@@ -12,6 +14,7 @@ import { Art, Registration } from './ui';
   templateUrl: './home.html',
 })
 export class Home {
+  tr=tr;
   protected readonly brand = BRAND;
   protected readonly needs = NEEDS;
   protected readonly programmes = PROGRAMMES;
@@ -39,10 +42,22 @@ export class Home {
   protected readonly breath = signal<'' | 'Breathe in' | 'Breathe out' | 'Well done'>('');
   private timer?: ReturnType<typeof setTimeout>;
 
+  copy=signal(defaults);
+  editorial=signal<Block[]>([]);
+  section(kind:string){return this.editorial().filter(b=>b.kind===kind);}
+  dates=signal<Session[]>([]);
+  when=when;
+  offerings=signal<{plan:string;months:number}[]>([]);
+  available(name:string){return this.offerings().some(o=>o.plan===name && o.months===this.cycle().months);}
+  datesFailed=signal(false);
   constructor() {
     // Clock-dependent values run in the browser so prerendered HTML never goes stale.
     afterNextRender(() => {
+      if(environment.live)void api<{plan:string;months:number}[]>('GET','/api/student/membership/options').then(v=>this.offerings.set(v)).catch(()=>{});
       void this.loadSchedule();
+      void blocks().then(data=>this.editorial.set(data)).catch(()=>{});
+      void content().then(v=>this.copy.set(v)).catch(()=>{});
+      void listDates().then(v=>this.dates.set(v)).catch(()=>this.datesFailed.set(true));
       this.day.set(new Date().getDay() || 7);
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
@@ -59,7 +74,7 @@ export class Home {
   }
   protected price(monthly: number) {
     const c = this.cycle();
-    return inr(monthly * c.months * (1 - c.off));
+    return inr(Math.round(monthly * c.months * (100 - Math.round(c.off*100))/100));
   }
   protected move(step: number) {
     this.story.update((i) => (i + step + STORIES.length) % STORIES.length);

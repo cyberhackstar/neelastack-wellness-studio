@@ -1,0 +1,146 @@
+<section class="practice">
+  <p role="status">{{ message() }}</p>
+  @if(panel();as p){
+    <h2>Studio overview</h2>
+    <details><summary>Student feedback · {{p.reviews.length}}</summary>
+      @for(review of p.reviews;track $index){
+        <article><div><strong>{{review.title}} · {{review.stars}} / 5</strong><p>{{when(review.starts)}}</p><p>{{review.comments}}</p></div></article>
+      }@empty{<p>Feedback from attended sessions will appear here.</p>}
+    </details>
+    <p>Last 30 days · {{ p.stats.leads }} enquiries and registrations · ₹{{ (p.stats.renewals/100).toLocaleString('en-IN') }} recurring payments after refunds</p>
+    <p>{{ p.stats.members }} current members · {{ p.stats.invitations }} upcoming private slots</p>
+    <details><summary>Attendance by class · last 30 days</summary>
+      @for(s of p.sessions;track s.title){
+        <article>{{ s.title }} · {{ s.sessions }} sessions · {{ s.attended }} of {{ s.reserved }} bookings marked attended</article>
+      } @empty {<p>No completed classes yet.</p>}
+    </details>
+    <details><summary>Recurring memberships</summary>
+      @for(c of p.subscriptions;track c.id){<article>{{ c.email }} · {{ c.plan }} · {{ c.state }} · {{ c.id }}</article>}
+    </details>
+    <details><summary>WhatsApp preferences · {{ p.stats.uncertain }} unconfirmed sends in 30 days</summary>
+      <p>Verify ownership directly with each student before approval.</p>
+      @for(c of p.contacts;track c.email){
+        <article>{{ c.email }} · +{{ c.phone }}
+          @if(c.approved){Confirmed} @else {
+            <button class="link" (click)="edit('reminders',{email:c.email,phone:c.phone,requested:c.requested})">I verified this number</button>
+          }
+        </article>
+      }
+    </details>
+    <details><summary>Announcements, FAQs, testimonials and bio links</summary>
+      @for(b of p.blocks;track b.id){
+        <article>{{ b.heading }} · {{ b.published?'Published':'Draft' }}
+          <button class="link" (click)="select(b)">Edit</button>
+          <button class="link" (click)="removeBlock(b)">Remove</button>
+        </article>
+      }
+      <form (ngSubmit)="saveBlock()" ngNativeValidate>
+        <label>Placement<select name="kind" [(ngModel)]="block.kind"><option value="notice">Homepage announcement</option><option value="faq">FAQ</option><option value="testimonial">Approved student story</option><option value="link">Link in bio</option></select></label>
+        <label>Heading, question or attribution<input name="heading" maxlength="120" required [(ngModel)]="block.heading"/></label>
+        <label>{{block.kind==='link'?'HTTPS address':'Text'}}<textarea name="body" rows="4" required maxlength="600" [(ngModel)]="block.body"></textarea></label>
+        <label>Display order<input type="number" name="position" min="0" max="999" [(ngModel)]="block.position" required/></label>
+        <label><input type="checkbox" style="width:auto" name="published" [(ngModel)]="block.published"/> Publish on save</label>
+        <button class="btn" [disabled]="busy()">Save {{block.id?'changes':'new item'}}</button>
+        <button class="link" type="button" (click)="block=blank()">Reset editor</button>
+      </form>
+    </details>
+  }
+  @if (state(); as data) {
+    @if (data.failed) { <p class="error">{{ data.failed }} emails need attention after five attempts.</p> }
+    <h2>Live studio</h2>
+    <p>Publish a free dated session separately from the weekly timetable. Students receive their join link in the student space.</p>
+    @if (live) {
+      <form (ngSubmit)="publish()" ngNativeValidate>
+        <label>Class name<input name="title" [(ngModel)]="event.title" maxlength="80" required /></label>
+        <label>Date and time in India<input name="starts" type="datetime-local" [(ngModel)]="event.starts" required /></label>
+        <label>Minutes<input type="number" name="minutes" min="10" max="240" [(ngModel)]="event.minutes" required /></label>
+        <label>Private invitation email (leave empty for public)<input type="email" [(ngModel)]="event.invited" name="invited" /></label>
+        @if(event.invited){<label><input style="width:auto" type="checkbox" name="prepaid" [(ngModel)]="event.prepaid"> Require one paid personal coaching credit</label>}
+        <label>Capacity<input type="number" name="capacity" [disabled]="!!event.invited" min="1" max="500" [(ngModel)]="event.capacity" required /></label>
+        @if(live){<button class="link" type="button" [disabled]="busy() || !!event.meeting" (click)="createMeeting()">Generate Google Meet link</button>}
+        <label>Private Google Meet or Zoom URL<input type="url" name="meeting" [(ngModel)]="event.meeting" required /></label>
+        <button class="btn" [disabled]="busy()">{{ event.invited ? 'Invite one student' : 'Publish free class' }}</button>
+      </form>
+    }
+    <button class="link" (click)="reload()">Refresh roster</button>
+    @for(s of data.dates;track s.id) {
+      <details>
+        <summary>{{ when(s.starts) }} · {{ s.title }} @if(s.invited){ · Private · {{ s.invited }} } · {{ s.cancelled ? 'Cancelled' : (s.capacity-s.available)+' / '+s.capacity+' seats · '+s.waiting+' waiting' }}</summary>
+        @if(live && !s.cancelled) {
+          <a class="link" [href]="s.meeting" target="_blank" rel="noreferrer">Open meeting</a>
+          @if(future(s)) {
+            @if(confirm()===s.id) {
+              <button class="btn" (click)="edit('cancel/'+s.id)">Cancel and notify everyone</button>
+              <button class="link" (click)="confirm.set(0)">Keep class</button>
+            } @else { <button class="link" (click)="confirm.set(s.id)">Cancel class</button> }
+          }
+        }
+        @for(r of names(s);track r.id){
+          <article>{{ r.email }} · {{ r.state }}
+            @if(!s.cancelled && !future(s) && r.state==='booked') {
+              <button class="link" (click)="edit('attend/'+r.id)">Mark attended</button>
+            }
+          </article>
+        } @empty { <p>No roster entries.</p> }
+      </details>
+    }
+    @if(live){
+      <h2>Member passes</h2>
+      <p>Grant or replace access manually through the end of the selected day in India. Essential includes Yoga Foundations. Signature and Private include all published lessons. This does not take payment.</p>
+      <form (ngSubmit)="edit('pass',pass,'PUT')" ngNativeValidate>
+        <label>Student email<input name="member" type="email" [(ngModel)]="pass.email" required /></label>
+        <label>Plan<select name="plan" [(ngModel)]="pass.plan"><option>Essential</option><option>Signature</option><option>Private</option></select></label>
+        <label>Valid through<input name="expiry" type="date" [(ngModel)]="pass.expiry" required /></label>
+        <button class="btn" [disabled]="busy()">Save member pass</button>
+      </form>
+      @for(m of data.passes;track m.email){
+        <article>{{ m.email }} · {{ m.plan }} · {{ m.expiry }}
+          @if(live){
+            @if(m.frozen){
+              <span>Frozen since {{m.frozen}}</span>
+              <button class="link" [disabled]="busy()" (click)="edit('pass/resume',m)">Resume pass</button>
+            } @else {
+              <button class="link" [disabled]="busy()" (click)="edit('pass/freeze',m)">Freeze pass</button>
+              <label>Change access<select #newTier [value]="m.plan"><option>Essential</option><option>Signature</option><option>Private</option></select></label>
+              <button class="link" [disabled]="busy()" (click)="edit('pass/change',{email:m.email,plan:newTier.value,expiry:m.expiry})">Update tier</button>
+            }
+          }
+          @if(revoke()===m.email){
+            <button class="link" (click)="edit('revoke',m);revoke.set('')">Confirm revoke</button>
+            <button class="link" (click)="revoke.set('')">Keep</button>
+          } @else {
+            <button class="link" (click)="revoke.set(m.email)">Revoke</button>
+          }
+        </article>
+      }
+      <h2>Programme library</h2>
+      <p>Students with a paid order can open these links. External video links can be shared.</p>
+      <form (ngSubmit)="edit('lesson',lesson)" ngNativeValidate>
+        <label>Programme<select name="programme" [(ngModel)]="lesson.slug">
+          @for(p of courses;track p.slug){<option [value]="p.slug">{{p.name}}</option>}</select></label>
+        <label>Lesson title<input name="lesson" [(ngModel)]="lesson.title" required maxlength="100" /></label>
+        @if(live){<details><summary>Private video library</summary>
+          <studio-library (selected)="lesson.url=$event" /></details>}
+        <label>YouTube, Vimeo or private:filename.mp4<input type="text" name="url" [(ngModel)]="lesson.url" required /></label>
+        <button class="btn" [disabled]="busy()">Publish lesson</button>
+      </form>
+      @for(l of data.lessons;track l.id){
+        <article>{{ l.slug }} · {{ l.title }}
+          @if(confirm()===-l.id){
+            <button class="link" (click)="edit('lesson/'+l.id,undefined,'DELETE')">Delete lesson and progress</button>
+            <button class="link" (click)="confirm.set(0)">Keep</button>
+          } @else { <button class="link" (click)="confirm.set(-l.id)">Remove</button> }
+        </article>
+      }
+    }
+    <h2>Website content</h2>
+    <form (ngSubmit)="save()" ngNativeValidate>
+      <label>Homepage introduction<textarea name="intro" [(ngModel)]="copy.intro" rows="4" maxlength="280" required></textarea></label>
+      <label>My story<textarea name="bio" [(ngModel)]="copy.bio" rows="6" maxlength="900" required></textarea></label>
+      <label>Instagram URL<input name="ig" type="url" [(ngModel)]="copy.instagram" /></label>
+      <label>YouTube URL<input name="yt" type="url" [(ngModel)]="copy.youtube" /></label>
+      <label>WhatsApp with country code, digits only<input name="wa" [(ngModel)]="copy.whatsapp" pattern="[1-9][0-9]{7,14}" /></label>
+      <button [disabled]="busy()" class="btn">Save website content</button>
+    </form>
+  }
+</section>

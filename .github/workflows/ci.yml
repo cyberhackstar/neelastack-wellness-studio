@@ -13,6 +13,20 @@ jobs:
       - run: npm ci
       - run: npx ng test --watch=false
       - run: npm run build
+      - name: Exercise demo layouts and seat reservations in Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-save playwright-core@1.55.0
+          python3 -m http.server 4201 --bind 127.0.0.1 --directory dist/aara-wellness/browser &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --fail --retry 5 --retry-connrefused http://127.0.0.1:4201/ -o /dev/null
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-previews
+          path: frontend/screenshots/
+          retention-days: 7
   backend:
     runs-on: ubuntu-latest
     services:
@@ -28,21 +42,78 @@ jobs:
       - run: mvn -B -ntp verify
         working-directory: backend
         env: { DB_PASSWORD: ci-only }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-backend
+          path: backend/target/wellness.jar
+          retention-days: 1
+          if-no-files-found: error
   stack:
     runs-on: ubuntu-latest
     needs: [frontend, backend]
     env: { DB_PASSWORD: ci-only, ADMIN_PASSWORD: ci-only }
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up -d --build
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-backend
+          path: verified
+      - name: Validate isolated UAT settings
+        run: |
+          mkdir -p private-media
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+          printf '%s\n' DB_PASSWORD=database-testing-only ADMIN_PASSWORD=admin-for-testing-only SMTP_HOST=mail.invalid SMTP_USER=test SMTP_PASSWORD=test MAIL_FROM=studio@example.invalid > "$tmp"
+          python3 deploy/release.py uat "$tmp"
+          mkdir -p "$RUNNER_TEMP/wellness-testclient-uat"
+          echo "MEDIA_DIRECTORY=$RUNNER_TEMP/wellness-testclient-uat" >> "$tmp"
+          python3 deploy/release.py --studio testclient uat "$tmp"
+          if python3 deploy/release.py --studio another uat "$tmp"; then exit 1; fi
+          echo RAZORPAY_KEY_ID=rzp_live_example >> "$tmp"
+          if python3 deploy/release.py uat "$tmp"; then exit 1; fi
+      - run: docker compose build --build-arg JAR_STAGE=verified backend
+      - run: docker compose build web
+      - name: Prepare isolated STARTTLS mailbox
+        run: |
+          mkdir "$RUNNER_TEMP/cert" "$RUNNER_TEMP/inbox"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=mailbox -addext subjectAltName=DNS:mailbox \
+            -keyout "$RUNNER_TEMP/cert/server.key" -out "$RUNNER_TEMP/cert/server.crt"
+          keytool -importcert -noprompt -alias mailbox -file "$RUNNER_TEMP/cert/server.crt" \
+            -keystore "$RUNNER_TEMP/test.p12" -storepass changeit
+          chmod 644 "$RUNNER_TEMP/test.p12"
+          echo "COMPOSE_FILE=docker-compose.yml:ci/mail.yml" >> "$GITHUB_ENV"
+      - run: docker compose build mailbox
+      - run: docker compose up -d --no-build
       - name: Smoke test through nginx
         run: |
           curl --fail --retry 30 --retry-delay 3 --retry-all-errors http://127.0.0.1:8088/api/challenge/batches
           curl --fail -H 'Content-Type: application/json' -d '{"kind":"challenge","offer":"x","batch":"am","name":"CI","phone":"+919876543210","consent":true}' http://127.0.0.1:8088/api/registrations
           curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/registrations | grep CI
+          curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/tools | grep '"stats"'
+          curl --fail http://127.0.0.1:8088/api/editorial | grep '\[\]'
           curl --fail http://127.0.0.1:8088/api/classes | grep "Slow Sunday"
           curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/batches
-          curl --fail http://127.0.0.1:8088/admin/ | grep -i "studio"
-          curl --fail http://127.0.0.1:8088/programmes/move-with-ease/ | grep "Move With Ease"
+          curl --fail http://127.0.0.1:8088/api/products | grep "\[\]"
+          curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/orders
+          curl --fail http://127.0.0.1:8088/admin/ | grep -i "og:title"
+          curl --fail http://127.0.0.1:8088/programmes/move-with-ease/ | grep "og:description"
+      - name: Check live studio using disposable data
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-save playwright-core@1.55.0
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node frontend/studio-smoke.cjs
+      - name: Run two isolated managed UAT studios
+        run: python3 ci/paired.py
+      - name: Restore a backup and verify the private reservation
+        run: |
+          project=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$(docker compose ps -q db)")
+          echo fixture > private-media/check.txt
+          bash deploy/backup.sh "$project" "$RUNNER_TEMP/backups"
+          snapshot=$(find "$RUNNER_TEMP/backups/$project" -mindepth 1 -type d -print -quit)
+          (cd "$snapshot" && sha256sum -c SHA256SUMS && tar -xOzf media.tar.gz ./check.txt | grep -x fixture)
+          tar -tzf "$snapshot/uploads.tar.gz" | grep -E 'studio_.*[.]mp4$'
+          tar -tzf "$snapshot/uploads.tar.gz" | grep -E 'studio_.*[.]png$'
+          docker compose exec -T db createdb -U wellness restore_check
+          docker compose exec -T db pg_restore --exit-on-error -U wellness -d restore_check < "$snapshot/studio.dump"
+          docker compose exec -T db psql -U wellness -d restore_check -Atc "SELECT count(*) FROM reservation r JOIN practice p ON p.id=r.practice_id WHERE p.invited=r.email AND r.email='member@example.invalid' AND r.state='booked' AND p.title='Personal flow'" | grep -x 1
       - if: failure()
         run: docker compose logs

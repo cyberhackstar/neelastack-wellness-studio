@@ -1,0 +1,9 @@
+services:
+  backend:
+    volumes:
+      - type: bind
+        source: ${POLICY_DIRECTORY:?Managed studio policy directory required}
+        target: /licence
+        read_only: true
+        bind:
+          create_host_path: false

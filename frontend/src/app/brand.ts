@@ -24,7 +24,7 @@ export interface Programme {
 export type Scene = 'sit' | 'stretch' | 'breathe' | 'pair' | 'leaf' | 'sun';
 
 export const BRAND = {
-  demo: true,
+  demo: true, logo:'', headline:'A little more', emphasis:'space to breathe.',
   name: 'AĀRA',
   fullName: 'AĀRA Wellness',
   instructor: 'Anaya Mehra',
@@ -32,7 +32,10 @@ export const BRAND = {
   tagline: 'Move gently. Breathe deeply. Live fully.',
   languages: 'English and Hindi',
   /** Set to licensed image paths (e.g. 'photos/hero.avif') to replace the line art. */
-  photos: { hero: '', portrait: '', challenge: '', finale: '' },
+  photos: {
+    hero: 'photos/hero.webp', heroSmall: 'photos/hero-small.webp',
+    portrait: 'photos/portrait.webp', challenge: 'photos/challenge.webp', finale: 'photos/finale.webp',
+  },
   social: { instagram: '', youtube: '', whatsapp: '', email: '' },
   challenge: {
     start: '2027-01-11',
@@ -46,16 +49,17 @@ export const BRAND = {
 };
 
 export const NEEDS = [
-  { id: 'move', label: 'Move more freely', art: 'stretch' as Scene },
-  { id: 'calm', label: 'Find a moment of calm', art: 'leaf' as Scene },
-  { id: 'strength', label: 'Build gentle strength', art: 'pair' as Scene },
-  { id: 'begin', label: 'Begin my yoga journey', art: 'sit' as Scene },
-  { id: 'morning', label: 'Create a morning routine', art: 'sun' as Scene },
-  { id: 'mindful', label: 'Practise mindfulness', art: 'breathe' as Scene },
+  { id: 'move', label: 'Move more freely', art: 'stretch' as Scene, photo: 'photos/move-with-ease.webp' },
+  { id: 'calm', label: 'Find a moment of calm', art: 'leaf' as Scene, photo: 'photos/everyday-wellness.webp' },
+  { id: 'strength', label: 'Build gentle strength', art: 'pair' as Scene, photo: 'photos/personal-coaching.webp' },
+  { id: 'begin', label: 'Begin my yoga journey', art: 'sit' as Scene, photo: 'photos/yoga-foundations.webp' },
+  { id: 'morning', label: 'Create a morning routine', art: 'sun' as Scene, photo: 'photos/morning-ritual.webp' },
+  { id: 'mindful', label: 'Practise mindfulness', art: 'breathe' as Scene, photo: 'photos/mindful-reset.webp' },
 ];
 
 export const PROGRAMMES: Programme[] = [
   {
+    photo: 'photos/morning-ritual.webp',
     slug: 'morning-ritual', name: 'The Morning Ritual', short: 'Live group yoga to begin the day with intention.',
     level: 'All levels', duration: '45 min classes', format: 'Live', language: 'English, Hindi', price: 999, unit: '/month',
     tags: ['morning', 'move'], art: 'sun',
@@ -64,6 +68,7 @@ export const PROGRAMMES: Programme[] = [
     suits: 'Anyone who wants a steady morning habit.', equipment: 'A mat and a little floor space.', schedule: 'Mon, Wed, Fri · 7:00 AM IST',
   },
   {
+    photo: 'photos/move-with-ease.webp',
     slug: 'move-with-ease', name: 'Move With Ease', short: 'A 21-day journey through comfortable mobility.',
     level: 'Beginner', duration: '21 days', format: 'Live', language: 'English, Hindi', price: 1499, unit: '',
     tags: ['move'], art: 'stretch',
@@ -72,6 +77,7 @@ export const PROGRAMMES: Programme[] = [
     suits: 'People who sit for long hours and want to move more.', equipment: 'Mat, two cushions, a strap or dupatta.', schedule: 'Tue, Thu, Sat · 7:00 AM IST',
   },
   {
+    photo: 'photos/mindful-reset.webp',
     slug: 'mindful-reset', name: 'The Mindful Reset', short: 'Fourteen days of guided meditation and breath.',
     level: 'All levels', duration: '14 days', format: 'Live', language: 'English', price: 799, unit: '',
     tags: ['calm', 'mindful'], art: 'breathe',
@@ -80,6 +86,7 @@ export const PROGRAMMES: Programme[] = [
     suits: 'Anyone wanting a quieter part of the day.', equipment: 'A chair or cushion.', schedule: 'Daily · 9:00 PM IST',
   },
   {
+    photo: 'photos/personal-coaching.webp',
     slug: 'personal-coaching', name: 'Personal Yoga Coaching', short: 'One-to-one sessions shaped around your practice.',
     level: 'All levels', duration: '60 min', format: 'Private live', language: 'English, Hindi', price: 1999, unit: '/session',
     tags: ['strength', 'begin'], art: 'pair',
@@ -88,6 +95,7 @@ export const PROGRAMMES: Programme[] = [
     suits: 'Students who prefer individual attention.', equipment: 'A mat.', schedule: 'By appointment',
   },
   {
+    photo: 'photos/yoga-foundations.webp',
     slug: 'yoga-foundations', name: 'Yoga Foundations', short: 'A recorded beginner course you can follow anytime.',
     level: 'Beginner', duration: '12 lessons', format: 'Recorded', language: 'English', price: 1299, unit: '',
     tags: ['begin', 'strength'], art: 'sit',
@@ -96,6 +104,7 @@ export const PROGRAMMES: Programme[] = [
     suits: 'Complete beginners.', equipment: 'A mat and a cushion.', schedule: 'Self-paced',
   },
   {
+    photo: 'photos/everyday-wellness.webp',
     slug: 'everyday-wellness', name: 'Everyday Wellness', short: 'Classes, recordings and community in one membership.',
     level: 'All levels', duration: 'Monthly', format: 'Live + recorded', language: 'English, Hindi', price: 1999, unit: '/month',
     tags: ['morning', 'calm', 'strength'], art: 'leaf',
@@ -133,13 +142,13 @@ export const STORIES = [
 export const FAQS = [
   ['Can complete beginners join?', 'Yes. Every class offers easier options, and Yoga Foundations starts from the very beginning.'],
   ['What equipment do I need?', 'A mat and comfortable clothing. A cushion or strap is helpful.'],
-  ['How do I join a live class?', 'Registered students receive a private joining link before class.'],
+  ['How do I join a live class?', 'For dated reservations, open your student space 15 minutes before class to see the join button.'],
   ['Are recordings available?', 'Recordings depend on your programme or membership.'],
   ['What happens if I miss a class?', 'Join another batch or watch the recording if your plan includes it.'],
   ['Can I change my batch?', 'Yes, subject to seats in the other batch.'],
-  ['How do payments work?', 'Online payments are not yet active on this demonstration site. No money is collected.'],
-  ['What is the refund policy?', 'See the Refund Policy linked in the footer. The demo text must be replaced before launch.'],
-  ['Can I cancel my membership?', 'Yes. Cancellation takes effect at the end of the paid period (demonstration policy).'],
+  ['How do payments work?', 'Some programmes can be bought on their programme page through Razorpay. For others, send an enquiry.'],
+  ['What is the refund policy?', 'See the Refund Policy linked in the footer.'],
+  ['Can I cancel my membership?', 'You can stop future charges from your student space. For other changes, contact your instructor.'],
 ];
 
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');

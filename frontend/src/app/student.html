@@ -1,0 +1,210 @@
+<section class="wrap block practice">
+  <p class="eyebrow">{{ brand.fullName }} · {{tr('Student space','विद्यार्थी क्षेत्र')}}</p>
+  @if (!live) { <p class="note">{{tr('Interactive demo · Sample bookings reset when you reload. No messages or payments.','डेमो · रीलोड करने पर बुकिंग रीसेट होती है। कोई संदेश या भुगतान नहीं।')}}</p> }
+  <p role="status" aria-live="polite">{{ note() }}</p>
+  @if (data(); as me) {
+    <div class="student-welcome"><div><h1>@if(tr('en','hi')==='en'){Your <em>practice.</em>}@else{आपका अभ्यास}</h1>
+      <p>{{ upcoming().length }} {{tr('upcoming','आगामी')}} · {{ done() }} {{tr('lessons completed','पाठ पूरे')}}</p></div>
+      <img [src]="brand.photos.challenge" alt="" width="148" height="176" />
+    </div>
+    <div class="tools">
+      <span>{{ me.email }}</span>
+      <button class="link" (click)="reload()" [disabled]="busy()">{{tr('Refresh','रीफ़्रेश')}}</button>
+      @if (live) { <button class="link" (click)="logout()" [disabled]="busy()">{{tr('Sign out','साइन आउट')}}</button> }
+    </div>
+    @if(live){<app-routine [token]="key" [sessions]="me.bookings" [completed]="done()" />}
+    @if(me.pass?.plan){ <p>{{ me.pass?.plan }} membership · Active through {{ me.pass?.expiry }} IST</p> }
+    @if(me.billing?.credits){<p>Private coaching · {{me.billing?.credits}} available credits</p>}
+    @for(f of me.billing?.frozen;track f.plan){<p>{{f.plan}} pass frozen since {{f.since}}. Contact your instructor to resume.</p>}
+    <h2>{{tr('Coming up','आगामी कक्षाएँ')}}</h2>
+    @for (s of upcoming(); track s.id) {
+      <article>
+        <div><p class="eyebrow">{{ s.state === 'waiting' ? tr('Waitlist','प्रतीक्षा सूची') : tr('Confirmed','पुष्टि हुई') }}</p>
+          @if(s.personal){<small>{{tr('Private invitation','निजी निमंत्रण')}}</small>}<h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
+          @if (local) { <small>Your time · {{ localTime(s.starts) }}</small> }
+        </div>
+        <div class="tools">
+          @if (s.meeting) { <a class="btn" [href]="s.meeting" target="_blank" rel="noreferrer">{{tr('Join class','कक्षा में जाएँ')}}</a> }
+          @else if (s.state === 'booked' && live) { <small>{{tr('Join here 15 minutes before class','कक्षा से 15 मिनट पहले यहाँ जुड़ें')}}</small> }
+          @if (s.state === 'booked') { <button class="link" (click)="calendar(s)">{{tr('Add to calendar','कैलेंडर में जोड़ें')}}</button> }
+          @if (future(s)) {
+            @if (cancelling()===s.id) {
+              <button class="link" [disabled]="busy()" (click)="cancel(s)">{{tr('Confirm cancellation','रद्द करने की पुष्टि करें')}}</button>
+              <button class="link" (click)="cancelling.set(0)">{{tr('Keep it','बुकिंग रखें')}}</button>
+            } @else {
+              <button type="button" class="link" (click)="move(s.id)">{{tr('Reschedule','समय बदलें')}}</button>
+              <button class="link" (click)="cancelling.set(s.id)">{{tr('Cancel','रद्द करें')}}</button>
+            }
+          }
+        </div>
+      </article>
+    } @empty { <p>{{tr('Choose your next class below.','नीचे अगली कक्षा चुनें।')}}</p> }
+    <h2 id="available" tabindex="-1">{{tr('Available sessions','उपलब्ध कक्षाएँ')}}</h2>
+    @if (moving()) {
+      <p>Choose a new time. Your current place stays reserved until the switch succeeds.
+        <button class="link" (click)="moving.set(undefined)">{{tr('Stop rescheduling','समय बदलना रोकें')}}</button></p>
+    }
+    @for (s of options(); track s.id) {
+      <article [class.selected]="selected===s.id">
+        <div>@if(s.personal){<small>{{tr('Private invitation','निजी निमंत्रण')}}</small>}<h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
+          @if (local) { <small>Your time · {{ localTime(s.starts) }}</small> }
+          @if(s.prepaid){<p>{{tr('Uses one paid credit. ','एक सशुल्क क्रेडिट लगेगा। ')}}<a class="link" routerLink="/programmes/personal-coaching">{{tr('Buy coaching with your sign-in email','अपने लॉगिन ईमेल से कोचिंग खरीदें')}}</a></p>}
+          <p>{{ s.available }} seats left · {{ s.waiting }} waiting</p></div>
+        <button class="btn" [disabled]="busy() || (!!moving() && !s.available)" (click)="book(s)">
+          {{ moving() ? (s.available ? tr('Move here','यह समय चुनें') : tr('Class full','कक्षा भरी है')) : s.available ? (s.personal ? tr('Accept invitation','निमंत्रण स्वीकारें') : tr('Reserve free','मुफ़्त बुक करें')) : tr('Join waitlist','प्रतीक्षा सूची में जुड़ें') }}
+        </button>
+      </article>
+    } @empty { <p>{{tr('No other dates are available. ','कोई और तारीख उपलब्ध नहीं है। ')}}<a class="link" routerLink="/" fragment="classes">{{tr('See the weekly timetable','साप्ताहिक समय सारणी देखें')}}</a></p> }
+    <h2>{{tr('My lessons','मेरे पाठ')}}</h2>
+    @if (me.lessons.length) { <p>{{ done() }} of {{ me.lessons.length }} completed</p> }
+    @if(live && me.lessons.length){
+      <button class="link" [attr.aria-pressed]="savedOnly()" (click)="savedOnly.set(!savedOnly())">{{savedOnly()?'All lessons':'Favourites'}}</button>
+      @if(savedOnly() && !hasSaved()){<p>{{tr('Save a lesson to find it here.','यहाँ खोजने के लिए पाठ सहेजें।')}}</p>}
+    }
+    @for (l of me.lessons; track l.id) {
+      @if(!savedOnly() || l.favourite){
+      <article><div><small>{{ l.name }}</small><h3>{{ l.title }}</h3>
+        @if(live){<button class="link" [disabled]="busy()" [attr.aria-pressed]="!!l.favourite" (click)="favourite(l.id,!l.favourite)">{{l.favourite?'Remove favourite':'Save favourite'}}</button>}</div>
+        <div class="tools">@if(l.url.startsWith('private:')){
+          @if(playing()===l.id){
+            <video #player (loadedmetadata)="resume(player,l.seconds)" (timeupdate)="remember(l.id,player)" (pause)="remember(l.id,player,true)" (ended)="remember(l.id,player,true)" controls playsinline preload="metadata" style="max-width:100%;width:36rem" [src]="'/api/media/'+l.id" (error)="note.set('Playback unavailable. Reopen the lesson or contact the studio.')"></video>
+            <button class="link" (click)="remember(l.id,player,true);playing.set(0)">{{tr('Close video','वीडियो बंद करें')}}</button>
+          } @else { <button class="link" (click)="play(l.id)" [disabled]="busy()">{{l.seconds?'Resume video':'Play private video'}}</button> }
+        } @else {<a class="link" [href]="l.url" target="_blank" rel="noreferrer">{{tr('Watch lesson','पाठ देखें')}}</a>}
+        @if (l.done) { <span>{{tr('Completed','पूरा हुआ')}}</span> } @else { <button class="btn" [disabled]="busy()" (click)="complete(l.id)">{{tr('Mark complete','पूरा हुआ')}}</button> }</div>
+      </article>
+      }
+    } @empty { <p>{{tr('Published lessons appear here after payment. ','भुगतान के बाद प्रकाशित पाठ यहाँ दिखेंगे। ')}}<a class="link" routerLink="/" fragment="programmes">{{tr('Explore programmes','कार्यक्रम देखें')}}</a></p> }
+    @for(course of certificates();track course.slug){
+      <button class="link" (click)="print(course.name)">Print completion certificate · {{ course.name }}</button>
+    }
+    @if((rewards ? me.referral : undefined); as ref){
+      <h2>{{tr('Practise together','साथ अभ्यास करें')}}</h2>
+      <p>{{ref.conversions}} referred buyers. The introductory lesson library unlocks while {{ref.target}} distinct referred accounts have fully paid programme purchases.</p>
+      <label>{{tr('Your referral link','आपका रेफ़रल लिंक')}}<input readonly [value]="referralUrl(ref.code)" (click)="$any($event.target).select()"></label>
+    }
+    @if(me.invoices?.length){<h2>{{tr('Invoices','बिल')}}</h2>}
+    @for(i of me.invoices;track i.id){
+      <article>{{i.item}} · {{money(i.amount)}} <button class="link" (click)="printInvoice(i.id)">Print invoice #{{i.id}}</button></article>
+      @if(invoice()===i.id){
+        <section class="certificate"><h2>{{i.issuer}}</h2><p>Invoice #{{i.id}} · {{when(i.issued)}}</p>
+        <p>{{me.email}} · {{i.item}}</p><p>Payment {{i.payment_id}} · {{money(i.amount)}}</p>
+        <p>Refunded {{money(i.refunded)}} · Net {{money(i.amount-i.refunded)}}</p><small>{{tr('Payment record only · Not a GST tax invoice','केवल भुगतान रिकॉर्ड · जीएसटी कर चालान नहीं')}}</small></section>
+      }
+    }
+    @if(printing()){
+      <section class="certificate">
+        <p class="eyebrow">{{ brand.fullName }}</p>
+        <h1>{{tr('Certificate of ','पाठ्यक्रम पूरा करने का ')}}<em>{{tr('completion','प्रमाणपत्र')}}</em></h1>
+        <p>{{ me.email }} has marked all published lessons complete in</p>
+        <h2>{{ printing() }}</h2>
+        <p>{{ brand.instructor }} · Self-reported participation, no professional accreditation</p>
+      </section>
+    }
+    @if(me.reminders;as wa){
+      @if(wa.enabled || wa.choice.phone){
+        <h2>{{tr('WhatsApp reminders','WhatsApp रिमाइंडर')}}</h2>
+        @if(wa.choice.phone){
+          <p>+{{ wa.choice.phone }} · {{ wa.choice.confirmed?'On':'Awaiting verification by the studio' }}</p>
+          <button class="link" [disabled]="busy()" (click)="preference(true)">{{tr('Stop reminders and remove number','रिमाइंडर बंद करें और नंबर हटाएँ')}}</button>
+        } @else {
+          <form (ngSubmit)="preference(false)" ngNativeValidate>
+            <label>{{tr('WhatsApp number including country code','देश कोड सहित WhatsApp नंबर')}}<input type="tel" name="number" [(ngModel)]="whatsapp" placeholder="919876543210" pattern="[1-9][0-9]{7,14}" required /></label>
+            <label><input style="width:auto" name="reminders" type="checkbox" [(ngModel)]="waConsent" required />{{tr(' Send me a WhatsApp reminder before booked sessions. I can turn this off here.',' बुक की गई कक्षा से पहले WhatsApp पर याद दिलाएँ। मैं इसे यहाँ बंद कर सकता हूँ।')}}</label>
+            <button class="btn" [disabled]="busy() || !waConsent">{{tr('Request reminders','रिमाइंडर का अनुरोध करें')}}</button>
+          </form>
+        }
+      }
+    }
+    <h2>{{tr('Practice history','पिछला अभ्यास')}}</h2>
+    @for (s of history(); track s.id) {
+      <article>{{ s.title }} · {{ when(s.starts) }} <strong>{{ s.cancelled ? 'Class cancelled' : s.state==='attended' ? 'Attended' : 'Ended' }}</strong></article>
+    } @empty { <p>{{tr('Completed classes will appear here.','पूरी हुई कक्षाएँ यहाँ दिखेंगी।')}}</p> }
+    @if(receiptOrder(); as item){
+      <section class="certificate">
+        <p class="eyebrow">{{ brand.fullName }}</p>
+        <h2>{{ live ? 'Payment receipt' : 'Sample receipt' }}</h2>
+        <p>{{ me.email }} · {{ item.name }}</p>
+        <p>Order {{ item.order_id }}</p>
+        @if(item.payment_id){ <p>Payment {{ item.payment_id }}</p> }
+        <p>Recorded {{ when(item.paid_at || item.created_at) }}</p>
+        <p>Amount received · {{ money(item.amount) }}</p>
+        <p>Processed refunds · {{ money(item.refunded || 0) }}</p>
+        <h3>Net paid · {{ money(item.amount-(item.refunded || 0)) }}</h3>
+        <small>{{tr('Payment acknowledgement only. Request a tax invoice from the studio.','केवल भुगतान की पुष्टि। कर चालान के लिए स्टूडियो से संपर्क करें।')}}</small>
+      </section>
+    }
+    @if(me.billing; as billing){
+      @if(billing.contracts.length || billing.options.length || billing.charges.length){
+        <h2 id="membership">{{tr('Membership and billing','सदस्यता और भुगतान')}}</h2>
+        @for(next of billing.next;track next.plan){
+          <p>Next choice · {{next.plan}} every {{next.months}} month(s). No automatic charge. After paid access expires, review current pricing and authorise your new plan below.</p>
+        }
+        @for(c of billing.contracts;track c.id){
+          <article>
+            <div>{{ c.plan }} · {{ money(c.amount) }} every {{c.months}} month(s) · {{ c.state }}
+              @if(c.checkout){ <p><a class="btn" [href]="c.checkout" target="_blank" rel="noreferrer">{{tr('Authorise in Razorpay','Razorpay में अनुमति दें')}}</a></p> }
+            </div>
+            @if(c.state==='active'||c.state==='paused'){
+              <button class="link" [disabled]="busy()" (click)="changeBilling(c.id,c.state==='active'?'pause':'resume')">{{c.state==='active'?'Pause billing':'Resume billing'}}</button>
+              <details><summary>{{tr('Change plan','योजना बदलें')}}</summary>
+                <p>{{tr('Stop this mandate and keep paid access until expiry. Return to approve the new plan after expiry.','मौजूदा अनुमति रोकें। भुगतान की गई अवधि तक पहुँच रहेगी। उसके बाद नई योजना की अनुमति दें।')}}</p>
+                @for(o of billing.options;track o.plan+o.months){
+                  @if(c.plan!==o.plan || c.months!==o.months){
+                    <button class="link" [disabled]="busy()" (click)="changeBilling(c.id,'switch',o)">{{o.plan}} · {{money(o.amount)}} every {{o.months}} month(s)</button>
+                  }
+                }
+              </details>
+            }
+            @if(stop()){
+              <button class="link" [disabled]="busy()" (click)="endPlan(c.id)">{{tr('Confirm cancellation','रद्द करने की पुष्टि करें')}}</button>
+              <button class="link" (click)="stop.set(false)">{{tr('Keep membership','सदस्यता रखें')}}</button>
+            } @else { <button class="link" (click)="stop.set(true)">{{tr('Stop future charges','अगले भुगतान रोकें')}}</button> }
+          </article>
+        } @empty {
+          @if(!me.pass?.plan && !billing.frozen?.length && billing.options.length){
+            <p>{{tr('Choose a billing cycle. Review and approve the mandate in Razorpay. Access starts after a confirmed charge.','भुगतान चक्र चुनें और Razorpay में अनुमति दें। भुगतान की पुष्टि के बाद पहुँच मिलेगी।')}}</p>
+            <label><input type="checkbox" style="width:auto" [(ngModel)]="consent" />{{tr(' I agree to the selected recurring rate for up to 12 monthly, 4 quarterly or 2 annual charges. I can stop future charges here.',' मैं चुनी हुई दर पर अधिकतम 12 मासिक, 4 तिमाही या 2 वार्षिक भुगतानों की सहमति देता हूँ। अगले भुगतान यहाँ रोक सकता हूँ।')}}</label>
+            @for(option of billing.options;track option.plan+option.months){
+              <article [class.selected]="option.plan===requestedPlan && option.months===requestedMonths">{{ option.plan }} · {{ money(option.amount) }} every {{option.months}} month(s)
+                <button class="btn" [disabled]="!consent || busy()" (click)="subscribe(option.plan,option.amount,option.months)">Choose {{ option.plan }}</button>
+              </article>
+            }
+          }
+        }
+        @for(r of billing.charges;track r.payment_id){
+          <article>{{ r.plan }} · {{ when(r.recorded) }} · {{ money(r.amount) }} · {{ r.payment_id }}
+            @if(r.refunded){ · {{ money(r.refunded) }} refunded }
+          </article>
+        }
+      }
+    }
+    <h2>{{tr('Purchases','खरीदारी')}}</h2>
+    @for (o of me.orders; track o.order_id) {
+      <article><div>{{ o.name }} · {{ o.order_id }}<br>{{ when(o.created_at) }}</div><strong>{{ money(o.amount) }} · {{ o.status }} @if(o.refunded){ · {{ money(o.refunded) }} refunded }</strong>
+        @if(live && o.status==='pending' && recent(o.created_at)){<button class="link" [disabled]="busy()" (click)="recover(o.order_id)">{{tr('Check and resume checkout','जाँचें और भुगतान जारी रखें')}}</button>}
+        @if(o.reviewing){ <p>Refund under review · {{ money(o.reviewing) }}</p> }
+        @if(o.status!=='pending'){ <button class="link" (click)="printReceipt(o.order_id)">{{tr('Print receipt','रसीद प्रिंट करें')}}</button> }
+      </article>
+    } @empty { <p>{{tr('No orders for this email.','इस ईमेल पर कोई ऑर्डर नहीं।')}}</p> }
+    @if(live){
+      @if(me.billing?.stopped){<p>{{tr('Optional email follow-ups are off.','वैकल्पिक ईमेल बंद हैं।')}}</p>}
+      @else{<button class="link" [disabled]="busy()" (click)="stopFollowups()">{{tr('Stop optional email follow-ups','वैकल्पिक ईमेल बंद करें')}}</button>}
+    }
+  } @else if (live) {
+    <div class="detail">
+      <form (ngSubmit)="requested() ? login() : send()">
+        <h1>@if(tr('en','hi')==='en'){Welcome <em>back.</em>}@else{फिर से स्वागत है}</h1>
+        @if(requestedPlan){<p>{{tr('Sign in to review your selected plan under Membership and billing.','अपनी चुनी हुई योजना देखने के लिए साइन इन करें।')}}</p>}
+        <p>{{tr('Use your checkout email to find your programmes and reserve live classes.','अपने कार्यक्रम देखने और कक्षा बुक करने के लिए भुगतान वाला ईमेल डालें।')}}</p>
+        <label>{{tr('Email address','ईमेल पता')}}<input type="email" name="email" [(ngModel)]="email" required autocomplete="email" [readonly]="requested()" /></label>
+        @if (requested()) {
+          <label>{{tr('Six-digit code','छह अंकों का कोड')}}<input name="code" [(ngModel)]="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+          <button type="button" class="link" (click)="requested.set(false);code=''">{{tr('Change email or request another code','ईमेल बदलें या नया कोड लें')}}</button>
+        }
+        <button class="btn" type="submit" [disabled]="busy() || !email || (requested() && code.length!==6)">{{ requested() ? tr('Sign in','साइन इन') : tr('Email my code','ईमेल पर कोड भेजें') }}</button>
+      </form>
+      <img [src]="brand.photos.portrait" alt="" />
+    </div>
+  }
+</section>

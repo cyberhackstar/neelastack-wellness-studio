@@ -10,7 +10,10 @@ import { challengeIcs } from './logic';
   host: { class: 'art' },
   template: `
     @if (photo()) {
-      <img [src]="photo()" [alt]="alt()" width="1200" height="1500" [attr.loading]="eager() ? 'eager' : 'lazy'" />
+      <img [src]="photo()" [alt]="alt()" [attr.srcset]="small() ? small() + ' 640w, ' + photo() + ' 1122w' : null"
+           [attr.sizes]="small() ? '(min-width: 900px) 55vw, 100vw' : null"
+           [attr.fetchpriority]="eager() ? 'high' : 'auto'"
+           [attr.loading]="eager() ? 'eager' : 'lazy'" />
     } @else {
       <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <rect width="400" height="500" fill="var(--sand)" />
@@ -36,6 +39,7 @@ import { challengeIcs } from './logic';
 export class Art {
   scene = input<Scene>('sit');
   photo = input('');
+  small = input('');
   alt = input('');
   eager = input(false);
 }
@@ -59,7 +63,7 @@ export class Registration {
           <p class="eyebrow">{{ live ? 'Request received' : 'Saved on this device' }}</p>
           <h2 id="sheet-title">Thank you, <em>{{ done() }}</em>.</h2>
           @if (live) {
-            <p>Your details are saved. If this number was already registered, your earlier choice stays. No confirmation message is sent yet.</p>
+            <p>Your details are saved. If this number was already registered, your earlier choice stays. If you provided an email, check your inbox for updates.</p>
           } @else {
             <p>This is a demonstration: nothing was sent and no seat was booked on a server.</p>
           }
@@ -85,6 +89,9 @@ export class Registration {
               </label>
             }
             <label class="check"><input type="checkbox" formControlName="consent" /> I agree to be contacted about this registration.</label>
+            @if(challengeReminder() && form.controls.email.value){
+              <label class="check"><input type="checkbox" formControlName="followup"> {{isChallenge()?'Email me once after the challenge about continuing with a paid class or membership.':'Email me once in 24 hours about my programme enquiry.'}}</label>
+            }
             @if (bad('consent')) { <small role="alert">We need your consent to register you.</small> }
             @if (error()) { <small role="alert">{{ error() }}</small> }
             <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Reserve my spot' }}</button>
@@ -102,10 +109,11 @@ export class Sheet {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly live = environment.live;
+  challengeReminder=signal(false);
   protected form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
     phone: ['', [Validators.required, Validators.pattern(/^\+[1-9][\d ]{7,16}$/)]],
-    email: ['', Validators.email],
+    followup:[false],email: ['', Validators.email],
     batch: ['am'],
     consent: [false, Validators.requiredTrue],
   });
@@ -114,7 +122,15 @@ export class Sheet {
     effect(() => {
       const el = this.dlg().nativeElement;
       if (typeof el.showModal !== 'function') return; // server render
-      if (this.reg.offer() && !el.open) { this.done.set(''); this.error.set(''); el.showModal(); }
+      if (this.reg.offer() && !el.open) {
+        this.form.controls.followup.reset(false);
+        this.challengeReminder.set(false);
+        const key=this.isChallenge()?'challenge':'interest';
+        if(this.live)void fetch('/api/followups',{cache:'no-store'})
+          .then(async r=>r.ok && (await r.json())[key]===true)
+          .then(enabled=>this.challengeReminder.set(enabled)).catch(()=>this.challengeReminder.set(false));
+        this.done.set(''); this.error.set(''); el.showModal();
+      }
       else if (!this.reg.offer() && el.open) el.close();
     });
   }
@@ -135,10 +151,12 @@ export class Sheet {
     if (environment.live) {
       this.busy.set(true);
       try {
+        let tags:{source?:string;campaign?:string}={};
+        try{tags=JSON.parse(sessionStorage.getItem('campaign')||'{}')??{};}catch{}
         const res = await fetch('/api/registrations', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...v, offer, kind: this.isChallenge() ? 'challenge' : 'interest' }),
+          body: JSON.stringify({ ...v,source:tags.source,campaign:tags.campaign, offer, kind: this.isChallenge() ? 'challenge' : 'interest' }),
         });
         if (!res.ok) {
           this.error.set(

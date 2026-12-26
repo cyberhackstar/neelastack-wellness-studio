@@ -1,5 +1,5 @@
 import { environment } from '../environments/environment';
-import { CLASSES } from './brand';
+import { CLASSES, PROGRAMMES } from './brand';
 
 export interface ClassSlot { id?: number; day: number; time: string; name: string; min: number; level: string }
 export interface SignUp {
@@ -8,12 +8,27 @@ export interface SignUp {
 }
 export interface Seats { id: string; capacity: number; taken: number }
 
+export interface Product { slug: string; name: string; price: number }
+export interface Order { keyId: string; orderId: string; amount: number }
+export interface Purchase { orderId: string; slug: string; amount: number; name: string; phone: string; status: 'pending' | 'paid' | 'partial' | 'refunded'; refunded?:number; paymentId?:string;
+  checkedAt?:string; checkFailed?:boolean; canRefund?:boolean; receipt?:string; refundId?:string;
+  requestAmount?:number; refundState?:'pending'|'unknown'|'processed'|'failed'; createdAt: string }
+
 export class ApiError extends Error {
   constructor(readonly status: number) { super('HTTP ' + status); }
 }
 
 /** Admin login lives in memory only, so it is gone when the page is closed or reloaded. */
-let authorization = '';
+let authorization = '',token='';
+export async function authenticate(code:string){
+  const result=await api<{token?:string;role:string}>('POST','/api/admin/session',{code});
+  token=result.token||'';
+  return result.role;
+}
+export function endSession(){
+  if(token) void api('DELETE','/api/admin/session').catch(()=>{});
+  token='';setLogin('','');
+}
 export function setLogin(user: string, password: string) {
   const bytes = new TextEncoder().encode(`${user}:${password}`);
   authorization = user ? 'Basic ' + btoa(String.fromCharCode(...bytes)) : '';
@@ -22,9 +37,10 @@ export function setLogin(user: string, password: string) {
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
   if (!environment.live) return demo(method, path, body) as T;
   const headers: Record<string, string> = {};
-  if (body) headers['Content-Type'] = 'application/json';
+  if (body) headers['Content-Type'] = body instanceof Blob ? 'application/octet-stream' : 'application/json';
   if (authorization && path.startsWith('/api/admin')) headers['Authorization'] = authorization;
-  const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if(token && path.startsWith('/api/admin')) headers['X-Studio']=token;
+  const res = await fetch(path, { method, headers, body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new ApiError(res.status);
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
@@ -46,6 +62,9 @@ const db = {
 
 function demo(method: string, path: string, body: unknown): unknown {
   const [, resource, key] = /^\/api(?:\/admin)?\/([a-z]+)(?:\/(\w+))?/.exec(path)!;
+  if (resource === 'products') return PROGRAMMES.filter((p) => !p.unit && p.format !== 'Private live').map((p) => ({ slug: p.slug, name: p.name, price: p.price * 100 }));
+  if (resource === 'payments') return { keyId: 'demo', orderId: 'order_DEMO', amount: 0 };
+  if (resource === 'orders') return [{ orderId: 'order_DEMO1', slug: 'mindful-reset', amount: 79900, name: 'Sample Student D', phone: '+91 90000 00006', status: 'paid', createdAt: '2026-12-24T10:00:00+05:30' }];
   if (resource === 'classes') {
     if (method === 'GET') return [...db.classes].sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
     if (method === 'DELETE') db.classes = db.classes.filter((c) => c.id !== +key);
