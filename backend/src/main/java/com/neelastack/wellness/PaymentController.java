@@ -148,9 +148,10 @@ public class PaymentController {
         return db.sql("""
                 SELECT p.order_id AS "orderId", p.payment_id AS "paymentId", p.slug, p.amount, p.refunded,
                        p.name, p.phone, p.display_status AS status, p.created_at AS "createdAt",
-                       p.checked_at AS "checkedAt", p.check_failed AS "checkFailed", ? AS "canRefund",
+                       checks.checked_at AS "checkedAt", checks.check_failed AS "checkFailed", ? AS "canRefund",
                        f.state AS "refundState", f.amount AS "requestAmount", f.receipt, f.refund_id AS "refundId"
-                FROM purchase_summary p LEFT JOIN LATERAL (
+                FROM purchase_summary p JOIN payment_order checks ON checks.order_id=p.order_id
+                LEFT JOIN LATERAL (
                   SELECT * FROM refund_request WHERE order_id=p.order_id ORDER BY created_at DESC LIMIT 1
                 ) f ON true ORDER BY p.created_at DESC""").param(refundsEnabled && razorpay.enabled()).query().listOfRows();
     }

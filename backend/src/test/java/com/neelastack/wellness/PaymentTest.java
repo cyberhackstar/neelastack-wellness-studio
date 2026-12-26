@@ -34,6 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
 class PaymentTest {
     private static HttpServer fake;
     @Autowired PaymentReview review;
+    @Autowired PaymentController ledger;
     private static volatile String refundList;
     private static volatile boolean timeout;
     private static final java.util.concurrent.atomic.AtomicInteger sent=new java.util.concurrent.atomic.AtomicInteger();
@@ -189,6 +190,10 @@ class PaymentTest {
         org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
             ()->review.submit("order_TEST1",new PaymentReview.Refund(70000,10000,"Too much",java.util.UUID.randomUUID())));
         assertEquals(1,sent.get());
+        var row=ledger.orders().getFirst();
+        assertEquals("partial",row.get("status"));
+        assertEquals(false,row.get("checkFailed"));
+        assertEquals("processed",row.get("refundState"));
         assertEquals("processed",jdbc.queryForObject("SELECT state FROM refund_request",String.class));
     }
 
@@ -208,5 +213,39 @@ class PaymentTest {
         review.refresh("order_TEST1");
         assertEquals("processed",jdbc.queryForObject("SELECT state FROM refund_request",String.class));
         assertEquals(1,sent.get());
+    }
+
+    @Test void refundAndReconciliationRequireAdmin() throws Exception {
+        order();
+        String request="""
+            {"amount":10000,"expectedRefunded":0,"reason":"Test","requestId":"2b96c129-8fa8-4c23-b263-efe06978c8ec"}
+            """;
+        String path="/api/admin/orders/order_TEST1/";
+        assertEquals(401,post(path+"refund",request,null).statusCode());
+        assertEquals(401,post(path+"check","{}",null).statusCode());
+        assertEquals(0,sent.get());
+        assertEquals("pending",status());
+    }
+
+    @Test void concurrentRefundsReserveOneBalance() throws Exception {
+        order();
+        review.refresh("order_TEST1");
+        var start=new java.util.concurrent.CyclicBarrier(2);
+        java.util.concurrent.Callable<Integer> run=()->{
+            start.await(5,java.util.concurrent.TimeUnit.SECONDS);
+            try {
+                review.submit("order_TEST1",new PaymentReview.Refund(10000,0,"Class cancellation",java.util.UUID.randomUUID()));
+                return 204;
+            } catch(org.springframework.web.server.ResponseStatusException ex) {
+                return ex.getStatusCode().value();
+            }
+        };
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var first=pool.submit(run);
+            var second=pool.submit(run);
+            assertEquals(java.util.Set.of(204,409),java.util.Set.of(first.get(),second.get()));
+        }
+        assertEquals(1,sent.get());
+        assertEquals(10000,jdbc.queryForObject("SELECT refunded FROM purchase_summary",Integer.class));
     }
 }
