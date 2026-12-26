@@ -83,5 +83,9 @@ jobs:
           curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/orders
           curl --fail http://127.0.0.1:8088/admin/ | grep -i "studio"
           curl --fail http://127.0.0.1:8088/programmes/move-with-ease/ | grep "Move With Ease"
+      - name: Check live studio using disposable data
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-save playwright-core@1.55.0
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node frontend/studio-smoke.cjs
       - if: failure()
         run: docker compose logs
