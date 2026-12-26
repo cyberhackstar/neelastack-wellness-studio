@@ -1,6 +1,29 @@
 <section class="practice">
-<h2>Make it yours</h2>
-<p>Changes apply to this studio only. Edit the introduction, biography and social links in Live studio.</p>
+<div class="design-head">
+  <h2>Brand & website</h2>
+  <button class="btn small" (click)="showPreview(viewer,frame)">Preview website</button>
+</div>
+<dialog #viewer class="site-view" (close)="clearPreview(frame)" aria-label="Website preview">
+  <div class="preview-tools">
+    <strong>Homepage preview</strong>
+    <button class="link" [attr.aria-pressed]="!desktop()" (click)="desktop.set(false)">Phone</button>
+    <button class="link" [attr.aria-pressed]="desktop()" (click)="desktop.set(true)">Desktop</button>
+    <button class="btn small" autofocus (click)="viewer.close()">Close preview</button>
+  </div>
+  <p>Scroll to review your draft. Links and sign-ups are disabled.</p>
+  <div class="preview-viewport" [class.wide]="desktop()"><iframe #frame title="Unpublished homepage" referrerpolicy="no-referrer"></iframe></div>
+</dialog>
+<div class="launch">
+  <div class="design-head"><strong>Website setup · {{completed()}} of {{checklist.length}}</strong>
+    <span>{{dirty()?'Unpublished changes':'Saved version '+identity.revision}}</span></div>
+  <div class="launch-steps">
+    @for(item of checklist;track item.title){
+      <button (click)="jump(item.section)"><span aria-hidden="true">{{ready(item.keys)?'✓':'○'}}</span> {{item.title}}<span class="sr-only">{{ready(item.keys)?' complete':' incomplete'}}</span></button>
+    }
+  </div>
+  <small>Check each section before launch. Edit your biography and social links in Live studio.</small>
+</div>
+<h3>Choose a theme</h3>
 <div class="theme-row" role="group" aria-label="Studio themes">
 @for(t of themes;track t[0]){
   <button type="button" (click)="apply(t)" [attr.aria-pressed]="active(t)">
@@ -13,9 +36,10 @@
   <h2>{{fields['headline']}} <em [style.color]="fields['terra']">{{fields['emphasis']}}</em></h2>
   {{fields['tagline']}}
 </div>
-<form (ngSubmit)="save()">
+@if(lowContrast().length){<p role="status" class="note">Low contrast against your background · {{lowContrast().join(', ')}}. Adjust these colours in Palette.</p>}
+<form (ngSubmit)="save()" (input)="changed()">
 @for(group of sections;track $index){
-  <details [open]="$first"><summary>{{group.name}}</summary>
+  <details [id]="'profile-'+$index" [open]="$first"><summary>{{group.name}}</summary>
     <div class="setting-grid">
     @for(item of group.inputs;track item[0]){
       <label>{{item[1]}}
@@ -40,7 +64,8 @@
 <label><input type="checkbox" style="width:auto" name="rewards" [(ngModel)]="rewards"> Offer the introductory course when a student reaches the referral target below through distinct referred buyers with fully paid, unrefunded orders. Turning this off ends referral access.</label>
 <label><input type="checkbox" style="width:auto" name="published" [(ngModel)]="published"> Remove demo notices and sample testimonials. Requires approved hero, portrait and four policies. Review all other media and content first.</label>
 <p>Saving updates public prices for new orders. Match new membership rates to the configured Razorpay plans before saving. Existing purchases keep their original amount.</p>
-<button class="btn" [disabled]="busy()">Publish settings</button>
+<div class="tools"><button type="button" class="btn ghost" (click)="showPreview(viewer,frame)">Review draft</button>
+<button class="btn" [disabled]="busy()">Publish settings</button></div>
 <p role="status">{{note()}}</p>
 <a class="link" href="/" target="_blank" rel="noopener">View website ↗</a>
 </form>

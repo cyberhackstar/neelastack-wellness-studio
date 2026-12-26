@@ -1,4 +1,4 @@
-import {licence} from './identity';
+import {licence,preview} from './identity';
 import {hindi,night,preferences,tr} from './preferences';
 import { afterNextRender, Component, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -26,7 +26,7 @@ export class App {
   language(){hindi.update(v=>!v);preferences();}
   theme(){night.update(v=>!v);preferences();}
   constructor() {
-    afterNextRender(()=>preferences(true));
+    afterNextRender(()=>{if(!preview.active)preferences(true);});
     inject(Router).events.subscribe((e) => {
       if (e instanceof NavigationEnd) {
         if(typeof document!=='undefined') queueMicrotask(()=>{document.title=BRAND.fullName+' · '+BRAND.instructor;});

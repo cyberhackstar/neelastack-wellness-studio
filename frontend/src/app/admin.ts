@@ -1,3 +1,4 @@
+import {identity} from './identity';
 import {Desk} from './desk';
 import {FormsModule} from '@angular/forms';
 interface Lead {id:number;stage:string;due:string|null;note:string;revision:number;actor?:string;pending?:boolean}
@@ -18,6 +19,24 @@ import { BRAND } from './brand';
 })
 export class Admin {
   protected readonly brand = BRAND;
+  identity=identity;
+  sections=[
+    ['signups','Sign-ups','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M19 8v6m-3-3h6'],
+    ['desk','Today','M3 6h18v15H3z M7 3v6 M17 3v6 M3 11h18 M8 16h3'],
+    ['practice','Live studio','M2 6h13v12H2z M15 10l7-4v12l-7-4'],
+    ['classes','Classes','M12 7v5l4 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'],
+    ['seats','Seats','M5 4h14v10H5z M3 14h18v4H3z M6 18v3m12-3v3'],
+    ['payments','Payments','M2 5h20v14H2z M2 10h20 M6 15h4'],
+    ['settings','Brand & website','M3 18l-.5 3.5L6 21 21 6l-3-3z M14 7l3 3']
+  ] as const;
+  visibleSections=computed(()=>this.sections.filter(([key])=>{
+    if(this.role()==='SCHEDULE')return key==='classes'||key==='seats';
+    if(this.role()==='SALES')return key==='signups';
+    return this.live || (key!=='settings' && key!=='desk');
+  }));
+  date=new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Kolkata'}).format(new Date());
+  savingDraft=signal(false);
+  private session=0;
   protected readonly live = environment.live;
   protected readonly days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   private fb = inject(FormBuilder).nonNullable;
@@ -107,6 +126,11 @@ export class Admin {
     }
   }
   protected signOut() {
+    if(this.savingDraft() && !confirm('Discard unpublished website changes and sign out?'))return;
+    this.savingDraft.set(false);
+    this.session++;
+    this.editing.set(null);this.slot.reset();
+    this.classes.set([]);this.seats.set([]);this.error.set('');
     endSession();this.verify.set(false);this.login.controls.code.reset();
     this.signedIn.set(false);
     this.leads.set(new Map());this.draft.set(null);this.dueOnly.set(false);this.search.set('');
@@ -117,6 +141,7 @@ export class Admin {
   protected refresh() { return this.run(() => this.load()); }
 
   private async load() {
+    const session=this.session;
     const [signUps, classes, seats, orders] = await Promise.all([
       this.role()==='SCHEDULE'?[]:api<SignUp[]>('GET', '/api/admin/registrations'),
       api<ClassSlot[]>('GET', '/api/classes'),
@@ -125,8 +150,10 @@ export class Admin {
     ]);
     if(this.live && this.role()!=='SCHEDULE'){
       const leads=await api<Lead[]>('GET','/api/admin/leads');
+      if(session!==this.session)return;
       this.leads.set(new Map(leads.map(l=>[l.id,l])));
     }
+    if(session!==this.session)return;
     this.signUps.set(signUps);
     this.classes.set(classes);
     this.seats.set(seats);
@@ -142,7 +169,7 @@ export class Admin {
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       this.error.set(
-        status === 401 ? 'Check your user name, password and verification code.'
+        status === 403 ? 'This action is unavailable for your role or studio licence.' : status === 401 ? 'Check your user name, password and verification code.'
           : status === 409 ? 'This record changed. Refresh and reopen it before saving.' : status === 429 ? 'Too many attempts. Please wait a minute.'
           : 'That did not work. Check your connection and try again.',
       );

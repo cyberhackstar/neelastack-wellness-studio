@@ -18,6 +18,10 @@ async function check(){
     await page.getByLabel('User name').fill('admin');
     await page.getByLabel('Password').fill('ci-only');
     await button('Sign in').click();
+    for(const width of [390,1280,360,390]){
+      await page.setViewportSize({width,height:844});
+      assert.ok(await page.evaluate(()=>document.querySelector('.studio').scrollWidth<=innerWidth+1),'Studio overflow at '+width);
+    }
     await button('Follow up').click();
     await page.getByLabel('Lead stage').selectOption({label:'Trial booked'});
     await page.getByLabel('Next follow-up in India').fill('2025-01-01');
@@ -35,6 +39,18 @@ async function check(){
     await page.locator('summary').filter({hasText:'Move With Ease'}).first().click();
     await page.locator('studio-settings details').filter({has:page.locator('summary').filter({hasText:'Move With Ease'})}).getByLabel('Price in rupees').fill('1699');
     await page.getByRole('button',{name:/Serenity/}).click();
+    await button('Preview website').click();
+    const preview=page.frameLocator('iframe[title="Unpublished homepage"]');
+    await preview.locator('h1').filter({hasText:'Room to move'}).waitFor();
+    assert.ok(await preview.locator('body').evaluate(body=>body.clientWidth<=390));
+    await button('Desktop').click();
+    await page.waitForFunction(()=>document.querySelector('.site-view iframe').contentWindow.innerWidth>=1100);
+    assert.equal(await preview.locator('html').evaluate(html=>html.style.getPropertyValue('--forest')),'#493960');
+    assert.notEqual((await (await page.request.get(base+'/api/profile')).json()).fields.headline,'Room to move');
+    await button('Close preview').click();
+    await button('Today').click();
+    await button('Brand & website').click();
+    assert.equal(await page.getByLabel('Headline',{exact:true}).inputValue(),'Room to move');
     await page.getByText('Photography and logo',{exact:true}).click();
     await button('Choose or upload · Hero image').click();
     const png=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);

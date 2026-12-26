@@ -57,7 +57,7 @@
     <h2>{{tr('14 mornings. ','14 सुबहें। ')}}<em>{{tr('A little time for you.','अपने लिए थोड़ा समय।')}}</em></h2>
     <dl>
       <dt>{{tr('Starts','शुरुआत')}}</dt><dd>{{ brand.challenge.startLabel }}</dd>
-      <dt>{{tr('Batches','बैच')}}</dt><dd>{{tr('7:00 AM or 6:30 PM IST','सुबह 7 या शाम 6:30 बजे IST')}}</dd>
+      <dt>{{tr('Batches','बैच')}}</dt><dd>@for(b of brand.challenge.batches;track b.id){@if(!$first){ · }{{b.label}}}</dd>
       <dt>{{tr('Session','सत्र')}}</dt><dd>{{ brand.challenge.minutes }} minutes, live online</dd>
       <dt>{{tr('Language','भाषा')}}</dt><dd>{{ brand.languages }}</dd>
       <dt>{{tr('Level','स्तर')}}</dt><dd>{{tr('Beginners welcome','नए विद्यार्थियों का स्वागत है')}}</dd>

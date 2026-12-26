@@ -3,14 +3,24 @@ import { environment } from '../environments/environment';
 export interface Profile {revision:number;fields:Record<string,string>}
 export const identity:Profile={revision:0,fields:{}};
 export const licence={active:true,modules:new Set(['team','automation','promotions','push'])};
+export const preview={active:false};
 export async function configure(){
   if(!environment.live) return;
+  const draft=(window.frameElement as (Element & {studioDraft?:Profile})|null)?.studioDraft;
+  if(draft && new URLSearchParams(location.search).has('studio-preview')){
+    preview.active=true;
+    Object.assign(identity,draft);
+    const prevent=(event:Event)=>{event.preventDefault();event.stopImmediatePropagation();};
+    for(const name of ['click','auxclick','submit','dragstart'])document.addEventListener(name,prevent,true);
+    document.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key))prevent(event);},true);
+  }else{
   const res=await fetch('/api/profile',{cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(!res.ok) throw Error('Studio unavailable');
   licence.active=res.headers.get('X-Studio-Status')!=='restricted';
   const enabled=res.headers.get('X-Studio-Modules');
   if(enabled!==null)licence.modules=new Set(enabled.split(','));
   Object.assign(identity,await res.json());
+  }
   const f=identity.fields;
   for(const k of ['name','fullName','instructor','languages','tagline','headline','emphasis','logo'] as const)
     if(f[k]) BRAND[k]=f[k];
@@ -49,6 +59,7 @@ export async function configure(){
     }
   }
   document.querySelector('meta[name=description]')?.setAttribute('content',BRAND.tagline);
+  if(preview.active)return;
   try{
     const params=new URLSearchParams(location.search);
     if(!location.pathname.startsWith('/admin') && (!sessionStorage.getItem('campaign') || params.has('utm_source') || params.has('ref'))){
