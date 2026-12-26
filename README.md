@@ -37,6 +37,10 @@ Sold online: Move With Ease, The Mindful Reset, Yoga Foundations. Server prices 
 `product` table (paise). Keep them equal to the prices in `brand.ts`. Monthly and private
 sessions remain enquiries. Start refunds in Razorpay or enable the studio controls below. Signed processed events update the order summary. Full refunds revoke access from that purchase. Partial refunds retain it. Other valid access such as a member pass still applies.
 
+### Payment reports
+
+Students can print a payment acknowledgement from Purchases after capture. It shows processed refunds and the net paid amount. The Payments tab in the studio supports search, a Needs review filter and a filtered CSV export. Each row represents an order with its latest studio refund request and total settled refunds. The summary excludes pending sales. It does not account for processing fees or taxes.
+
 ### Checking payments and issuing refunds
 
 - Both switches default to false. Use test keys and a test database first. Recreate the backend after changing environment variables.

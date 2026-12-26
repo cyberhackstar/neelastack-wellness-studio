@@ -78,9 +78,19 @@
         </ul>
       }
       @case ('payments') {
+        <div class="tools">
+          <input type="search" aria-label="Search payments" placeholder="Student, phone, order or payment" [value]="orderSearch()" (input)="orderSearch.set($any($event.target).value)" />
+          <select aria-label="Filter payments" [value]="orderFilter()" (change)="orderFilter.set($any($event.target).value)">
+            <option value="all">All orders</option><option value="pending">Pending</option>
+            <option value="paid">Paid</option><option value="partial">Partly refunded</option>
+            <option value="refunded">Fully refunded</option><option value="review">Needs review</option>
+          </select>
+          <button class="btn small ghost" (click)="exportOrders()">Export payments</button>
+        </div>
+        <p>{{ visibleOrders().length }} orders · Captured {{ money(totals().gross) }} · Refunded {{ money(totals().refunds) }} · Net {{ money(totals().net) }} before fees</p>
         <button class="btn small ghost" (click)="refresh()" [disabled]="busy()">Refresh</button>
         <ul>
-          @for (o of orders(); track o.orderId) {
+          @for (o of visibleOrders(); track o.orderId) {
             <li>
               <div><strong>{{ o.name }}</strong> <span class="tag">{{ o.status }}</span>
                 <p>{{ o.slug }} · ₹{{ o.amount / 100 }}</p>

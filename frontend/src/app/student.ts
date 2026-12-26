@@ -35,8 +35,16 @@ export class Student {
       return group.every(l=>l.done)?[group[0]]:[];
     });
   });
+  receipt=signal('');
+  receiptOrder=computed(()=>this.data()?.orders.find(o=>o.order_id===this.receipt() && o.status!=='pending'));
+  printReceipt(order:string){
+    this.printing.set('');
+    this.receipt.set(order);
+    setTimeout(()=>window.print(),100);
+  }
   printing=signal('');
   print(title:string){
+    this.receipt.set('');
     this.printing.set(title);
     setTimeout(()=>window.print(),100);
   }

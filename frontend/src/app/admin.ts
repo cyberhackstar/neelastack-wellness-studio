@@ -26,6 +26,32 @@ export class Admin {
   protected readonly classes = signal<ClassSlot[]>([]);
   protected readonly seats = signal<Seats[]>([]);
   protected readonly orders = signal<Purchase[]>([]);
+  protected readonly orderSearch=signal('');
+  protected readonly orderFilter=signal('all');
+  protected readonly visibleOrders=computed(()=>{
+    const query=this.orderSearch().trim().toLowerCase();
+    const filter=this.orderFilter();
+    return this.orders().filter(o=>
+      [o.name,o.phone,o.orderId,o.paymentId,o.slug,o.refundId,o.receipt].some(v=>v?.toLowerCase().includes(query)) &&
+      (filter==='all' || o.status===filter ||
+        (filter==='review' && (o.checkFailed || o.refundState==='unknown' || o.refundState==='pending' || o.refundState==='failed'))));
+  });
+  protected readonly totals=computed(()=>{
+    const orders=this.visibleOrders();
+    const gross=orders.reduce((n,o)=>n+(o.status==='pending'?0:o.amount),0);
+    const refunds=orders.reduce((n,o)=>n+(o.refunded??0),0);
+    return {gross,refunds,net:gross-refunds};
+  });
+  protected money=(value:number)=>(value/100).toLocaleString('en-IN',{style:'currency',currency:'INR'});
+  protected exportOrders(){
+    const rows=this.visibleOrders().map(o=>[o.createdAt,o.orderId,o.paymentId??'',o.slug,o.status,
+      (o.amount/100).toFixed(2),((o.refunded??0)/100).toFixed(2),o.refundState??'',o.receipt??'',o.refundId??'',
+      o.checkedAt??'',o.checkFailed?'failed':''].map(csvCell).join(','));
+    const file=new Blob(['created,order,payment,programme,status,order_inr,processed_refunds_inr,last_request,receipt,last_refund,checked,check_error\r\n'+rows.join('\r\n')],{type:'text/csv'});
+    const href=URL.createObjectURL(file);
+    Object.assign(document.createElement('a'),{href,download:'studio-payments.csv'}).click();
+    setTimeout(()=>URL.revokeObjectURL(href),1000);
+  }
   protected readonly collected = computed(()=>this.orders().reduce((sum,o)=>
     sum+(o.status==='pending'?0:o.amount-(o.refunded??0)),0)/100);
   protected readonly search = signal('');
@@ -58,6 +84,7 @@ export class Admin {
     this.signedIn.set(false);
     this.signUps.set([]);
     this.orders.set([]);
+    this.orderSearch.set(''); this.orderFilter.set('all');
   }
   protected refresh() { return this.run(() => this.load()); }
 

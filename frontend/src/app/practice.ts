@@ -17,7 +17,7 @@ export interface Roster {
 export interface Dashboard {
   pass?:Partial<Pass>;
   email:string; dates:Session[]; bookings:Session[]; lessons:Lesson[];
-  orders:{order_id:string;name:string;amount:number;refunded?:number;status:string;created_at:string}[];
+  orders:{order_id:string;paid_at?:string;payment_id?:string;reviewing?:number;name:string;amount:number;refunded?:number;status:string;created_at:string}[];
 }
 export const when = (s:string) => new Date(s).toLocaleString('en-IN',{
   timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'

@@ -75,9 +75,26 @@
     @for (s of history(); track s.id) {
       <article>{{ s.title }} · {{ when(s.starts) }} <strong>{{ s.cancelled ? 'Class cancelled' : s.state==='attended' ? 'Attended' : 'Ended' }}</strong></article>
     } @empty { <p>Completed classes will appear here.</p> }
+    @if(receiptOrder(); as item){
+      <section class="certificate">
+        <p class="eyebrow">{{ brand.fullName }}</p>
+        <h2>{{ live ? 'Payment receipt' : 'Sample receipt' }}</h2>
+        <p>{{ me.email }} · {{ item.name }}</p>
+        <p>Order {{ item.order_id }}</p>
+        @if(item.payment_id){ <p>Payment {{ item.payment_id }}</p> }
+        <p>Recorded {{ when(item.paid_at || item.created_at) }}</p>
+        <p>Amount received · {{ money(item.amount) }}</p>
+        <p>Processed refunds · {{ money(item.refunded || 0) }}</p>
+        <h3>Net paid · {{ money(item.amount-(item.refunded || 0)) }}</h3>
+        <small>Payment acknowledgement only. Request a tax invoice from the studio.</small>
+      </section>
+    }
     <h2>Purchases</h2>
     @for (o of me.orders; track o.order_id) {
-      <article><div>{{ o.name }} · {{ o.order_id }}<br>{{ when(o.created_at) }}</div><strong>{{ money(o.amount) }} · {{ o.status }} @if(o.refunded){ · {{ money(o.refunded) }} refunded }</strong></article>
+      <article><div>{{ o.name }} · {{ o.order_id }}<br>{{ when(o.created_at) }}</div><strong>{{ money(o.amount) }} · {{ o.status }} @if(o.refunded){ · {{ money(o.refunded) }} refunded }</strong>
+        @if(o.reviewing){ <p>Refund under review · {{ money(o.reviewing) }}</p> }
+        @if(o.status!=='pending'){ <button class="link" (click)="printReceipt(o.order_id)">Print receipt</button> }
+      </article>
     } @empty { <p>No orders for this email.</p> }
   } @else if (live) {
     <div class="detail">
