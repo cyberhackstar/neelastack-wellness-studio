@@ -69,7 +69,7 @@ export class Home {
   }
   protected price(monthly: number) {
     const c = this.cycle();
-    return inr(monthly * c.months * (1 - c.off));
+    return inr(Math.round(monthly * c.months * (100 - Math.round(c.off*100))/100));
   }
   protected move(step: number) {
     this.story.update((i) => (i + step + STORIES.length) % STORIES.length);

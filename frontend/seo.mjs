@@ -25,6 +25,16 @@ for (const file of readdirSync(root,{recursive:true})) {
     pages.push('<url><loc>'+url+'</loc></url>');
   }
   html=html.replace('</head>','<link rel="manifest" href="/api/app.webmanifest"><link rel="apple-touch-icon" href="/api/icon/192"></head>');
+  if(process.env.STUDIO_LIVE==='1'){
+    const programme=relativeUrl.startsWith('programmes/')?relativeUrl.split('/')[1]:'';
+    const head='<!--# include virtual="/api/metadata?programme='+programme+'" -->';
+    html=html.replace(/<title>[\s\S]*?<\/title>/i,head)
+      .replace(/<meta (name="description"|property="og:(title|description|image)")[^>]*>/gi,'')
+      .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g,'')
+      .replace(/<link [^>]*as="image"[^>]*>/gi,'')
+      .replace(/(<app-root\b[^>]*>)[\s\S]*?<\/app-root>/i,'$1</app-root>');
+    if(!html.includes(head)) throw Error('Missing studio metadata include');
+  }
   writeFileSync(path,html);
 }
 if(domain) {

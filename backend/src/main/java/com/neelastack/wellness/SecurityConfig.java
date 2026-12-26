@@ -86,7 +86,8 @@ class RateLimitFilter extends OncePerRequestFilter {
         } else if (req.getMethod().equals("POST")
                 // Razorpay's webhook is authenticated by its signature and must not be throttled.
                 && !req.getRequestURI().equals("/api/payments/webhook")
-                && count("signup " + ip, minute) > signups) {
+                && (req.getRequestURI().equals("/api/visit") ? count("visit "+ip,minute)>60 :
+                    count("signup " + ip, minute) > signups)) {
             res.setStatus(429);
             return;
         }

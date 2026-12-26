@@ -1,7 +1,7 @@
 import {Component,signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {identity,Profile} from './identity';
-import {BRAND,PROGRAMMES} from './brand';
+import {BRAND,PROGRAMMES,PLANS} from './brand';
 import {api,ApiError} from './api';
 
 @Component({selector:'studio-settings',imports:[FormsModule],templateUrl:'./settings.html'})
@@ -35,15 +35,24 @@ export class Settings {
     {name:'Palette',inputs:[['forest','Primary','color'],['terra','Accent','color'],['ivory','Background','color']]},
     {name:'Photography and logo',inputs:['logo','hero','heroSmall','portrait','challenge','finale'].map((k,i)=>[k,['Logo','Hero','Mobile hero','Instructor portrait','Challenge','Closing portrait'][i]+' HTTPS URL','url'])},
     {name:'Challenge schedule · IST',inputs:[['start','Start date','date'],['minutes','Duration in minutes','number'],['am','First batch','time'],['pm','Second batch','time']]},
-    ...PROGRAMMES.map(p=>({name:p.name,inputs:[['title_'+p.slug,'Programme title'],['price_'+p.slug,'Price in rupees','number'],['summary_'+p.slug,'Summary','textarea'],['photo_'+p.slug,'Photo HTTPS URL','url']]})),
+    ...PLANS.map(p=>({name:p.name+' membership',inputs:[['monthly_'+p.name,'Monthly price in rupees','number'],['features_'+p.name,'Benefits · one per line','textarea']]})),
+    ...PROGRAMMES.map(p=>({name:p.name,inputs:[['title_'+p.slug,'Programme title'],['price_'+p.slug,'Price in rupees','number'],['summary_'+p.slug,'Summary','textarea'],['photo_'+p.slug,'Photo HTTPS URL','url'],...['level','duration','format','language','schedule','unit','equipment','suits','learn','curriculum'].map(k=>[k+'_'+p.slug,k+(['learn','curriculum'].includes(k)?' · one per line':''),'textarea'])]})),
     {name:'Policies',inputs:['privacy','terms','refunds','wellness'].map(k=>[k,k+' policy','textarea'])}
   ];
   constructor(){
     void this.team();void this.growth();
+    for(const p of PLANS){
+      this.fields['monthly_'+p.name]??=String(p.monthly);
+      this.fields['features_'+p.name]??=p.items.join('\n');
+    }
     for(const p of PROGRAMMES){
-      this.fields['price_'+p.slug]=String(p.price);
-      this.fields['title_'+p.slug]=p.name;
-      this.fields['summary_'+p.slug]=p.short;
+      for(const k of ['level','duration','format','language','schedule','unit','equipment','suits','learn','curriculum'] as const){
+        const v=p[k];
+        this.fields[k+'_'+p.slug]??=Array.isArray(v)?v.join('\n'):v;
+      }
+      this.fields['price_'+p.slug]??=String(p.price);
+      this.fields['title_'+p.slug]??=p.name;
+      this.fields['summary_'+p.slug]??=p.short;
     }
   }
   busy=signal(false); note=signal('');

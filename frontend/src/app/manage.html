@@ -102,8 +102,7 @@
       <p>Students with a paid order can open these links. External video links can be shared.</p>
       <form (ngSubmit)="edit('lesson',lesson)" ngNativeValidate>
         <label>Programme<select name="programme" [(ngModel)]="lesson.slug">
-          <option value="yoga-foundations">Yoga Foundations</option><option value="move-with-ease">Move With Ease</option>
-          <option value="mindful-reset">The Mindful Reset</option></select></label>
+          @for(p of courses;track p.slug){<option [value]="p.slug">{{p.name}}</option>}</select></label>
         <label>Lesson title<input name="lesson" [(ngModel)]="lesson.title" required maxlength="100" /></label>
         <label>YouTube, Vimeo or private:filename.mp4<input type="text" name="url" [(ngModel)]="lesson.url" required /></label>
         <button class="btn" [disabled]="busy()">Publish lesson</button>

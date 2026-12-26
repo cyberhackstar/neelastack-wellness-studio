@@ -12,16 +12,17 @@ import static org.springframework.http.HttpStatus.*;
 @RestController
 @RequestMapping("/api/student/membership")
 class Memberships {
+    private final StudioProfile profile;
     private final Razorpay provider;
     private final StudentAccess access;
     private final JdbcTemplate db;
     private final Map<String,String> plans;
     private final org.springframework.core.env.Environment env;
     private final Map<String,Integer> prices=Map.of("Essential",99900,"Signature",199900,"Private",499900);
-    Memberships(Razorpay provider,StudentAccess access,JdbcTemplate db,
+    Memberships(StudioProfile profile,Razorpay provider,StudentAccess access,JdbcTemplate db,
         @Value("${PLAN_ESSENTIAL:}") String essential,@Value("${PLAN_SIGNATURE:}") String signature,
         @Value("${PLAN_PRIVATE:}") String personal,org.springframework.core.env.Environment env) {
-        this.env=env;
+        this.env=env;this.profile=profile;
         this.provider=provider;
         this.access=access;
         this.db=db;
@@ -32,15 +33,16 @@ class Memberships {
         if(months==1)return plans.getOrDefault(name,"");
         return env.getProperty("PLAN_"+name.toUpperCase(Locale.ROOT)+(months==3?"_QUARTERLY":"_ANNUAL"),"");
     }
-    private int rate(String name,int months){
-        long rupees=prices.get(name)/100;
+    private int rate(String name,int months,Map<String,String> settings){
+        long rupees=Long.parseLong(settings.getOrDefault("monthly_"+name,String.valueOf(prices.get(name)/100)));
         return (int)((rupees*months*(months==3?92:months==12?83:100)+50)/100)*100;
     }
     Map<String,Object> info(String email) {
+        var settings=profile.read().fields();
         List<Map<String,Object>> offerings=new ArrayList<>();
         for(int months:List.of(1,3,12)) for(String name:List.of("Essential","Signature","Private")){
             if(provider.enabled() && planId(name,months).matches("plan_[A-Za-z0-9]+"))
-                offerings.add(Map.of("plan",name,"amount",rate(name,months),"months",months));
+                offerings.add(Map.of("plan",name,"amount",rate(name,months,settings),"months",months));
         }
         return Map.of("options",offerings,"contracts",db.queryForList("""
             SELECT id,plan,months,state,ending,amount,CASE WHEN state='created' THEN checkout END AS checkout
@@ -63,7 +65,7 @@ class Memberships {
         int months=choice.months()==null?1:choice.months();
         if(!List.of(1,3,12).contains(months) || choice.plan()==null || !prices.containsKey(choice.plan()) || !choice.consent() || !provider.enabled() ||
                 !planId(choice.plan(),months).matches("plan_[a-zA-Z0-9]+") ||
-                rate(choice.plan(),months)!=choice.amount()) throw new ResponseStatusException(BAD_REQUEST);
+                rate(choice.plan(),months,profile.read().fields())!=choice.amount()) throw new ResponseStatusException(BAD_REQUEST);
         db.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))",email);
         if(db.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM recurring WHERE email=? AND state NOT IN ('completed','expired','cancelled'))

@@ -1,3 +1,4 @@
+import { PROGRAMMES } from './brand';
 import { Component, signal, afterNextRender } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { api, ApiError } from './api';
@@ -8,6 +9,7 @@ import { Block, Roster, Session, when, future, content, defaults, saveCopy, list
   selector:'app-manage',imports:[FormsModule],templateUrl:'./manage.html'
 })
 export class Manage {
+  courses=PROGRAMMES.filter(p=>['move-with-ease','yoga-foundations','mindful-reset'].includes(p.slug));
   live=environment.live;
   state=signal<Roster|null>(null);
   message=signal(''); busy=signal(false);

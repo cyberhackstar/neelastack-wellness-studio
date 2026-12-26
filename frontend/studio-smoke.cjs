@@ -21,9 +21,16 @@ async function check(){
     await button('Brand & website').click();
     await page.getByLabel('Studio name',{exact:true}).fill('Jaipur Studio');
     await page.getByLabel('Headline',{exact:true}).fill('Room to move');
+    await page.locator('input[name="price_move-with-ease"]').evaluate(el=>el.closest('details').open=true);
+    await page.locator('input[name="price_move-with-ease"]').fill('1699');
     await button('Publish settings').click();
     await page.getByText(/Published. Open the website/).waitFor();
     const admin={Authorization:'Basic '+Buffer.from('admin:ci-only').toString('base64')};
+    const settings=await (await page.request.get(base+'/api/profile')).json();
+    assert.equal(settings.fields['price_move-with-ease'],'1699');
+    const update=data=>page.request.put(base+'/api/admin/profile',{headers:admin,data});
+    assert.equal((await update({...settings,revision:0})).status(),409);
+    assert.equal((await update({...settings,fields:{hero:'http://example.invalid/photo'}})).status(),400);
     const staff={Authorization:'Basic '+Buffer.from('sales:testing-only-1234').toString('base64')};
     const endpoint=base+'/api/admin/';
     assert.equal((await page.request.post(endpoint+'staff',{headers:admin,data:{
@@ -54,6 +61,9 @@ async function check(){
     const publicDates=await page.request.get(base+'/api/practice');
     assert.equal(publicDates.status(),200);
     assert.doesNotMatch(await publicDates.text(),/Personal flow|member@example|abc-defg/);
+    const preview=await (await page.request.get(base+'/')).text();
+    assert.match(preview,/og:title" content="[^"]*Jaipur Studio/);
+    assert.doesNotMatch(preview,/Anaya Mehra.*AĀRA Wellness/);
     await page.goto(base+'/');
     await page.locator('h1').filter({hasText:'Room to move'}).waitFor();
     await page.getByRole('link',{name:'Jaipur Studio home'}).waitFor();

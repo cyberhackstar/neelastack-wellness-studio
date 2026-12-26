@@ -34,6 +34,11 @@ class StudioProfile {
         if(key.equals("minutes")) return value.matches("[1-9][0-9]|1[0-7][0-9]|180");
         if(key.matches("name|fullName|instructor|languages|headline|emphasis")) return value.length()<=80;
         if(key.equals("tagline")) return value.length()<=180;
+        if(key.matches("monthly_(Essential|Signature|Private)"))return value.matches("[1-9][0-9]{1,5}");
+        if(key.matches("features_(Essential|Signature|Private)"))return value.length()<=600;
+        if(key.matches("(level|format|duration|language|schedule|unit|equipment|suits|learn|curriculum)_.+"))
+            return programmes.contains(key.substring(key.indexOf('_')+1)) && value.length()<=
+                (key.startsWith("learn_")||key.startsWith("curriculum_")?1000:240);
         if(key.matches("price_.+|title_.+|summary_.+|photo_.+")){
             if(!programmes.contains(key.substring(key.indexOf('_')+1))) return false;
             if(key.startsWith("price_")) return value.matches("[1-9][0-9]{1,5}");
@@ -60,6 +65,23 @@ class StudioProfile {
         }
         return read();
     }
+    @GetMapping(value="/api/metadata",produces="text/html;charset=UTF-8")
+    String metadata(@RequestParam(defaultValue="") String programme){
+        var f=read().fields();
+        String name=f.getOrDefault("fullName","AĀRA Wellness");
+        String title=org.springframework.web.util.HtmlUtils.htmlEscape(f.getOrDefault("title_"+programme,f.getOrDefault("instructor","Anaya Mehra"))+" · "+name);
+        String desc=org.springframework.web.util.HtmlUtils.htmlEscape(f.getOrDefault("summary_"+programme,f.getOrDefault("tagline","Guided yoga and mindfulness")));
+        String image=org.springframework.web.util.HtmlUtils.htmlEscape(f.getOrDefault("photo_"+programme,f.getOrDefault("hero","/photos/hero.webp")));
+        String schema=json.writeValueAsString(Map.of("@context","https://schema.org","@type","WebSite","name",name))
+            .replace("<","\\u003c");
+        return """
+            <script type="application/ld+json">%s</script>
+            <title>%s</title><meta property="og:title" content="%s">
+            <meta name="description" content="%s"><meta property="og:description" content="%s">
+            <meta property="og:image" content="%s">
+            """.formatted(schema,title,title,desc,desc,image);
+    }
+
     @GetMapping(value="/api/app.webmanifest",produces="application/manifest+json")
     String manifest(){
         var f=read().fields();

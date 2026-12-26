@@ -1,4 +1,4 @@
-import { BRAND, PROGRAMMES, NEEDS } from './brand';
+import { BRAND, PROGRAMMES, NEEDS, PLANS } from './brand';
 import { environment } from '../environments/environment';
 export interface Profile {revision:number;fields:Record<string,string>}
 export const identity:Profile={revision:0,fields:{}};
@@ -27,7 +27,15 @@ export async function configure(){
     [b.hour,b.minute]=f[b.id].split(':').map(Number);
     b.label=f[b.id]+' IST';
   }
+  for(const p of PLANS){
+    p.monthly=Number(f['monthly_'+p.name]||p.monthly);
+    if(f['features_'+p.name])p.items=f['features_'+p.name].split('\n').filter(Boolean);
+  }
   for(const p of PROGRAMMES){
+    for(const k of ['level','duration','format','language','schedule','unit','equipment','suits'] as const)
+      if(f[k+'_'+p.slug])p[k]=f[k+'_'+p.slug];
+    for(const k of ['learn','curriculum'] as const)
+      if(f[k+'_'+p.slug])p[k]=f[k+'_'+p.slug].split('\n').filter(Boolean);
     p.name=f['title_'+p.slug]||p.name;
     p.short=f['summary_'+p.slug]||p.short;
     p.price=Number(f['price_'+p.slug]||p.price);

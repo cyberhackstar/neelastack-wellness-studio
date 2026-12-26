@@ -4,7 +4,7 @@ COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
 ARG PUBLIC_SITE_URL
-RUN npm run build -- --configuration production,live
+RUN STUDIO_LIVE=1 npm run build -- --configuration production,live
 
 FROM nginx:alpine
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf

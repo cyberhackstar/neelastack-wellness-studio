@@ -70,7 +70,7 @@
     }
     @if(me.referral; as ref){
       <h2>Practise together</h2>
-      <p>{{ref.conversions}} referred buyers. Yoga Foundations unlocks while three distinct referred accounts have fully paid programme purchases.</p>
+      <p>{{ref.conversions}} referred buyers. The introductory lesson library unlocks while three distinct referred accounts have fully paid programme purchases.</p>
       <label>Your referral link<input readonly [value]="referralUrl(ref.code)" (click)="$any($event.target).select()"></label>
     }
     @if(me.invoices?.length){<h2>Invoices</h2>}

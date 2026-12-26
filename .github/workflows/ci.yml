@@ -91,8 +91,8 @@ jobs:
           curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/batches
           curl --fail http://127.0.0.1:8088/api/products | grep "\[\]"
           curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/orders
-          curl --fail http://127.0.0.1:8088/admin/ | grep -i "studio"
-          curl --fail http://127.0.0.1:8088/programmes/move-with-ease/ | grep "Move With Ease"
+          curl --fail http://127.0.0.1:8088/admin/ | grep -i "og:title"
+          curl --fail http://127.0.0.1:8088/programmes/move-with-ease/ | grep "og:description"
       - name: Check live studio using disposable data
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-save playwright-core@1.55.0
