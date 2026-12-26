@@ -69,6 +69,8 @@ def event(registry,slug,detail):
 
 def perform(registry,action,data):
     check(isinstance(data,dict))
+    if registry.stage=='uat':
+        check(action not in ('/launch','/reminders','/approve'),'Use isolated UAT setup and local mail only')
     if action in ('/approve','/decline','/verify'):
         token=field(data,'token',48)
         check(re.fullmatch('[0-9a-f]{48}',token))

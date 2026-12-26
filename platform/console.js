@@ -20,6 +20,8 @@ async function request(path,data){
   render();
 }
 function render(){
+  document.querySelector('header span').textContent='Studio administration · '+model.stage.toUpperCase();
+  el('applications').hidden=model.stage==='uat';
   renderRequests();
   const rows=model.studios;
   const metrics=el('metrics');
@@ -169,7 +171,7 @@ function operationPanel(row){
   buttons.append(action(s.monitor?'Pause checks and backups':'Enable checks and daily backups','/monitor',{slug,enabled:!s.monitor},
     s.monitor?'Stop scheduled monitoring and backups?':'Confirm this studio is deployed and its backup location has sufficient space.'));
   if(s.monitor&&!s.backupRequested)buttons.append(action('Queue backup','/backup',{slug}));
-  buttons.append(action(s.notify?'Stop renewal reminders':'Enable renewal reminders','/reminders',{slug,enabled:!s.notify},
+  if(model.stage==='production')buttons.append(action(s.notify?'Stop renewal reminders':'Enable renewal reminders','/reminders',{slug,enabled:!s.notify},
     s.notify?'Stop renewal emails?':'Enable emails to the verified owner at 7, 3, 1 and 0 days before expiry?'));
   panel.append(buttons);
   const bill=s.billing;

@@ -77,7 +77,7 @@ def backup(registry,slug,folder):
     check(not folder.is_relative_to(ROOT) and not folder.is_relative_to(registry.root))
     folder.mkdir(mode=0o700,parents=True,exist_ok=True)
     check(not folder.stat().st_mode & 0o077)
-    subprocess.run(['bash',str(ROOT/'deploy/backup.sh'),'wellness-'+slug+'-production',str(folder)],
+    subprocess.run(['bash',str(ROOT/'deploy/backup.sh'),'wellness-'+slug+'-'+registry.stage,str(folder)],
                    timeout=3600,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     update(registry,slug,backupRequested=False,lastBackup=str(today()))
     with locked(registry):event(registry,slug,'Backup completed and archive contents checked')
@@ -85,10 +85,11 @@ def backup(registry,slug,folder):
 
 def launch(registry,home,row,service):
     slug=row['slug']
+    check(registry.stage=='production')
     check(slug in os.environ.get('SAAS_FIRST_DEPLOY','').split(','))
     check(not row['suspended'] and row['until']>=str(today()))
     check(verify(row['domain'],service['verifiedToken']))
-    project='wellness-'+slug+'-production'
+    project='wellness-'+slug+'-'+registry.stage
     for args in (['ps','-aq'],['volume','ls','-q']):
         existing=subprocess.check_output(['docker',*args,'--filter','label=com.docker.compose.project='+project],timeout=15)
         check(not existing.strip(),'Existing project requires manual release')
@@ -102,8 +103,8 @@ def launch(registry,home,row,service):
     with locked(registry):event(registry,slug,'First deployment healthy. Check routing before sharing.')
 
 
-def backend_errors(slug):
-    project='wellness-'+slug+'-production'
+def backend_errors(registry,slug):
+    project='wellness-'+slug+'-'+registry.stage
     ids=subprocess.check_output(['docker','ps','-q','--filter','label=com.docker.compose.project='+project,
                                  '--filter','label=com.docker.compose.service=backend'],timeout=10).split()
     check(len(ids)==1)
@@ -138,12 +139,12 @@ def run(registry,home):
             issues.append('Check deployment manually before retrying')
         if service.get('billing'):
             attempt('Billing needs review',lambda:reconcile(registry,slug,Provider()))
-        if service.get('notify'):
+        if registry.stage=='production' and service.get('notify'):
             attempt('Reminder needs review',lambda:notify(registry,slug))
         if service.get('monitor'):
             attempt('Studio unavailable',lambda:health(row))
             def logs():
-                count=backend_errors(slug)
+                count=backend_errors(registry,slug)
                 update(registry,slug,errors=count)
                 if count:issues.append('Backend reported errors')
             attempt('Log check failed',logs)
@@ -160,9 +161,11 @@ def run(registry,home):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('home',type=Path)
-    home=parser.parse_args().home.resolve()
+    parser.add_argument('--stage',choices=['uat','production'],default='production')
+    args=parser.parse_args()
+    home=args.home.resolve()
     check(not home.is_relative_to(ROOT),'Store operations data outside Git')
-    registry=Registry(home/'registry')
+    registry=Registry(home/'registry',args.stage)
     with (registry.root/'.worker').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         run(registry,home)

@@ -68,6 +68,7 @@ def record(registry,slug,bill,invoice,payment):
 
 
 def reconcile(registry,slug,provider):
+    check(registry.stage!='uat' or provider.mode=='test','UAT requires test billing')
     file=registry.root/'services.json'
     with locked(registry):
         services=read(file)

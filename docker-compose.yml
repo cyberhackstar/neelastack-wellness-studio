@@ -20,6 +20,8 @@ services:
       context: .
       dockerfile: deploy/api.Dockerfile
     environment:
+      MANAGED_STAGE: ${MANAGED_STAGE:-production}
+      MANAGED_DOMAIN: ${MANAGED_DOMAIN:-}
       MANAGED_STUDIO: ${MANAGED_STUDIO:-}
       PUSH_PUBLIC_KEY: ${PUSH_PUBLIC_KEY:-}
       PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}

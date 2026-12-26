@@ -1,4 +1,4 @@
-"""Create a new managed production environment file without replacing any existing file."""
+"""Create a new managed environment file without replacing any existing file."""
 import argparse
 import os
 import re
@@ -9,9 +9,11 @@ from console import Registry, check
 
 def prepare(root, slug, destination, media_root):
     check(re.fullmatch('[a-z][a-z0-9-]{1,36}',slug),'Invalid studio ID')
-    studio=Registry(root).records().get(slug)
+    registry=Registry(root)
+    studio=registry.records().get(slug)
+    stage=registry.stage
     check(studio and studio['slug']==slug,'Register the studio first')
-    project='wellness-'+slug+'-production'
+    project='wellness-'+slug+'-'+stage
     media=media_root.resolve()/project
     policy=root.resolve()/'studios'/slug
     repo=Path(__file__).resolve().parent.parent
@@ -25,6 +27,11 @@ def prepare(root, slug, destination, media_root):
     values={'MANAGED_STUDIO':slug,'POLICY_DIRECTORY':str(policy),'MEDIA_DIRECTORY':str(media),
             'ADMIN_EMAIL':studio['email'],'WEB_PORT':str(studio['port']),'PUBLIC_SITE_URL':'https://'+studio['domain'],
             'ADMIN_PASSWORD':secrets.token_urlsafe(32),'DB_PASSWORD':secrets.token_urlsafe(32)}
+    values.update(MANAGED_STAGE=stage,MANAGED_DOMAIN=studio['domain'])
+    if stage=='uat':
+        check(studio['email']=='member@example.invalid','Use the disposable UAT mailbox identity')
+        values.update(PUBLIC_SITE_URL='',SMTP_HOST='mailbox',SMTP_USER='ci',SMTP_PASSWORD='ci-only',
+                      MAIL_FROM='studio@example.invalid',SMTP_PORT='2525')
     template=(repo/'.env.example').read_text().splitlines()
     media.mkdir(mode=0o755,parents=True)
     media.chmod(0o755)

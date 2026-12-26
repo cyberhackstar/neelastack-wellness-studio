@@ -25,6 +25,9 @@ class StudioLicence extends OncePerRequestFilter implements WebMvcConfigurer {
         boolean active(){return !suspended && !until.isBefore(LocalDate.now(INDIA));}
         boolean allows(String module){return active() && modules.contains(module);}
     }
+    @Value("${MANAGED_STAGE:production}") String stage="production";
+    @Value("${MANAGED_DOMAIN:}") String boundDomain="";
+    @Value("${RAZORPAY_KEY_ID:}") String paymentKey="";
     private final String slug,origin,email;
     private final Path file;
     private final JsonMapper json;
@@ -44,7 +47,12 @@ class StudioLicence extends OncePerRequestFilter implements WebMvcConfigurer {
             var policy=new Policy(root.get("slug").asString(),root.get("domain").asString(),root.get("email").asString(),
                 root.get("name").asString(),root.get("instructor").asString(),root.get("color").asString(),
                 LocalDate.parse(root.get("until").asString()),root.get("suspended").asBoolean(),Set.copyOf(modules));
-            return slug.equals(policy.slug()) && origin.equals("https://"+policy.domain()) &&
+            if(!stage.equals(root.path("stage").asString("production")))return null;
+            if("uat".equals(stage)){
+                if(!origin.isEmpty() || !boundDomain.equals(policy.domain()) || !email.equals("member@example.invalid") ||
+                   !(paymentKey.isEmpty() || paymentKey.startsWith("rzp_test_")))return null;
+            }else if(!"production".equals(stage) || !origin.equals("https://"+policy.domain()))return null;
+            return slug.equals(policy.slug()) &&
                 !email.isBlank() && email.equalsIgnoreCase(policy.email()) && ALL.containsAll(modules)?policy:null;
         }catch(IOException | RuntimeException e){return null;}
     }
@@ -66,6 +74,7 @@ class StudioLicence extends OncePerRequestFilter implements WebMvcConfigurer {
         if(p==null){res.setStatus(503);return;}
         if(p!=LEGACY && !p.domain().equalsIgnoreCase(req.getServerName())){res.setStatus(421);return;}
         req.setAttribute("studio.policy",p);
+        if(p!=LEGACY)res.setHeader("X-Studio-Stage",stage);
         res.setHeader("X-Studio-Status",p.active()?"active":"restricted");
         res.setHeader("X-Studio-Modules",p.active()&&!p.modules().isEmpty()?String.join(",",p.modules()):"none");
         chain.doFilter(req,res);

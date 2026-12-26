@@ -55,13 +55,7 @@ def validate(config, stage):
     return int(port["published"])
 
 
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--studio",default="",help="Unique client slug for a separate Compose project")
-    parser.add_argument("stage",choices=["uat","production"])
-    parser.add_argument("env_file",type=Path)
-    parser.add_argument("--apply",action="store_true")
-    args=parser.parse_args()
+def plan(args):
     path=args.env_file.resolve()
     require(path.is_file() and not path.stat().st_mode & 0o077,"Use an owner-only environment file")
     os.chdir(Path(__file__).resolve().parent.parent)
@@ -73,8 +67,22 @@ def main():
     port=validate(config,args.stage)
     settings=config["services"]["backend"]["environment"]
     domain=None
+    if settings.get("MANAGED_STAGE")=="uat" or settings.get("MANAGED_DOMAIN"):
+        require(settings.get("MANAGED_STUDIO"),"Managed studio ID required")
     if settings.get("MANAGED_STUDIO"):
-        require(args.stage=="production" and args.studio==settings["MANAGED_STUDIO"],"Managed identity mismatch")
+        require(args.studio==settings["MANAGED_STUDIO"] and args.stage==settings["MANAGED_STAGE"],"Managed identity or stage mismatch")
+        if args.stage=="uat":
+            require(settings.get("ADMIN_EMAIL")=="member@example.invalid","Use the isolated test mailbox")
+            require(not any(settings.get(k) for k in ("WA_TOKEN","WA_PHONE_ID","MEET_REFRESH_TOKEN",
+                    "MEET_CLIENT_SECRET","PUSH_PRIVATE_KEY","PUSH_PUBLIC_KEY","PUSH_CONTACT")) and
+                    settings.get("WA_ENABLED")!="true","External messaging and meetings disabled in UAT")
+            require(settings["SMTP_HOST"]=="mailbox" and settings["SMTP_USER"]=="ci" and
+                    settings["SMTP_PASSWORD"]=="ci-only","Use only disposable SMTP settings in UAT")
+            mail=path.parent.parent/"mail"/project
+            require(all((mail/f).is_file() for f in ("cert/server.crt","cert/server.key","test.p12"))
+                    and (mail/"inbox").is_dir(),"Prepare the UAT inbox with platform/uat.py")
+            env["RUNNER_TEMP"]=str(mail)
+            cmd[4:4]=["-f","ci/mail.yml"]
         cmd[4:4]=["-f","deploy/managed.yml"]
         config=json.loads(subprocess.check_output(cmd+["config","--format","json"],env=env))
         binding=next(m for m in config["services"]["backend"]["volumes"] if m["target"]=="/licence")
@@ -83,13 +91,27 @@ def main():
                 "Use the studio's private policy directory")
         policy=json.loads((directory/"policy.json").read_text())
         domain=policy["domain"]
+        require(policy.get("stage","production")==args.stage,"Policy stage mismatch")
         require(policy["slug"]==args.studio and policy["port"]==port and
-                policy["email"]==settings["ADMIN_EMAIL"].lower() and settings["PUBLIC_SITE_URL"]=="https://"+domain,
+                policy["email"]==settings["ADMIN_EMAIL"].lower() and
+                (settings["PUBLIC_SITE_URL"]=="https://"+domain if args.stage=="production"
+                 else settings["MANAGED_DOMAIN"]==domain and not settings["PUBLIC_SITE_URL"]),
                 "Deployment does not match registered studio")
     media=Path(next(m["source"] for m in config["services"]["backend"]["volumes"] if m["target"]=="/media")).resolve()
     if args.studio:
         require(media!=Path("/") and media!=(Path.cwd()/"private-media").resolve(), "Use a dedicated media folder for this client")
         require(media.name==project,"Name the media folder "+project+" to keep client and stage separate")
+    return cmd,env,domain,port
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--studio",default="",help="Unique client slug for a separate Compose project")
+    parser.add_argument("stage",choices=["uat","production"])
+    parser.add_argument("env_file",type=Path)
+    parser.add_argument("--apply",action="store_true")
+    args=parser.parse_args()
+    cmd,env,domain,port=plan(args)
     print("Validated",args.stage,"on loopback port",port)
     if not args.apply:
         return
@@ -100,6 +122,8 @@ def main():
             for endpoint in ("/api/practice","/api/editorial","/api/products"):
                 request=urllib.request.Request(base+endpoint,headers={"Host":domain} if domain else {})
                 with urllib.request.urlopen(request,timeout=4) as response:
+                    if domain and response.headers.get("X-Studio-Stage")!=args.stage:
+                        raise ValueError("Unexpected stage")
                     if not isinstance(json.load(response),list):
                         raise ValueError("Invalid response")
             print("API smoke checks passed")

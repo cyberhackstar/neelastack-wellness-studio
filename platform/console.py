@@ -55,11 +55,20 @@ def save(path, data):
 
 
 class Registry:
-    def __init__(self, root):
+    def __init__(self, root, stage=None):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         check(not self.root.stat().st_mode & 0o077, 'Registry must be owner-only')
-        self.studios = self.root / 'studios'
+        marker=self.root/'stage.json'
+        if marker.exists():
+            self.stage=json.loads(marker.read_text())['stage']
+        else:
+            self.stage=stage or 'production'
+            check(self.stage=='production' or not any(self.root.iterdir()),'Use a new empty UAT registry')
+            check(self.stage in ('uat','production'))
+            with marker.open('x') as file:json.dump({'stage':self.stage},file)
+        check(self.stage in ('uat','production') and stage in (None,self.stage),'Registry stage mismatch')
+        self.studios = self.root / 'studios' 
         self.book = self.root / 'receipts.json'
 
     def records(self):
@@ -79,7 +88,7 @@ class Registry:
                             'Trial' if row['plan'] == 'Trial' else 'Active')
         rows.sort(key=lambda r: (r['until'],r['slug']))
         from operations import operations
-        return dict(**operations(self),studios=rows, today=str(now), receipts=receipts[-50:][::-1],
+        return dict(**operations(self),stage=self.stage,studios=rows, today=str(now), receipts=receipts[-50:][::-1],
                     monthly=sum(r['fee'] for r in rows if r['state']=='Active'),
                     collected=sum(r['amount'] for r in receipts if r['date'][:7]==str(now)[:7]))
 
@@ -123,7 +132,7 @@ class Registry:
         check(type(data.get('suspended')) is bool)
         color = field(data,'color',7)
         check(re.fullmatch('#[a-fA-F0-9]{6}',color))
-        row = dict(slug=slug,domain=domain,port=port,email=email,revision=revision+1,
+        row = dict(stage=self.stage,slug=slug,domain=domain,port=port,email=email,revision=revision+1,
                    name=field(data,'name'),instructor=field(data,'instructor'),color=color,
                    plan=plan,fee=fee,until=str(until),suspended=data['suspended'],modules=sorted(set(flags)))
         save(self.studios / slug / 'policy.json',row)
@@ -188,11 +197,12 @@ class Console(BaseHTTPRequestHandler):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('registry')
+    parser.add_argument('--stage',choices=['uat','production'],default='production')
     parser.add_argument('--port',type=int,default=4099)
     args=parser.parse_args()
     key=os.environ.pop('STUDIO_OPERATOR_KEY','')
     check(re.fullmatch('[A-Za-z0-9_-]{43,128}',key),'Supply a high-entropy STUDIO_OPERATOR_KEY')
     server=ThreadingHTTPServer(('127.0.0.1',args.port),Console)
     server.auth=('Bearer '+key).encode()
-    server.registry=Registry(args.registry)
+    server.registry=Registry(args.registry,args.stage)
     server.serve_forever()
