@@ -1,0 +1,169 @@
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">Live online yoga &amp; mindfulness</p>
+    <h1>A little more <em>space to breathe.</em></h1>
+    <p class="lead">Join me for gentle, guided yoga practices designed to bring more movement, stillness and intention into your everyday life.</p>
+    <div class="actions">
+      <button class="btn" (click)="reg.open('Free 14-Day Challenge')">Join my free 14-day challenge</button>
+      <a class="link" routerLink="/" fragment="programmes">Explore my programmes</a>
+    </div>
+    <p class="note">Beginner friendly · {{ brand.languages }} · Starts {{ brand.challenge.startLabel }}</p>
+  </div>
+  <div class="hero-media">
+    <app-art scene="sit" [photo]="brand.photos.hero" [alt]="brand.instructor + ' practising yoga'" [eager]="true" />
+    @if (next(); as n) {
+      <p class="next"><span>Next live session</span><strong>{{ n.name }}</strong>{{ n.when }} · {{ n.time }} IST</p>
+    }
+  </div>
+</section>
+
+<section class="wrap block">
+  <h2>What do you need <em>today?</em></h2>
+  <div class="needs" role="group" aria-label="Choose what you need">
+    @for (n of needs; track n.id) {
+      <button [attr.aria-pressed]="need() === n.id" (click)="need.set(n.id)">
+        <app-art [scene]="n.art" /><span>{{ n.label }}</span>
+      </button>
+    }
+  </div>
+  <div aria-live="polite">
+    @if (match(); as m) {
+      <div class="match">
+        <p class="eyebrow">A gentle place to start</p>
+        <h3>{{ m.name }}</h3>
+        <p>{{ m.short }} {{ m.duration }} · {{ inr(m.price) }}{{ m.unit }}</p>
+        <a class="btn" [routerLink]="['/programmes', m.slug]">Explore this practice</a>
+      </div>
+    }
+  </div>
+</section>
+
+<section class="pause">
+  <div class="wrap">
+    <h2>Before you scroll, <em>one minute.</em></h2>
+    <div class="orb" [class.in]="breath() === 'Breathe in'" [class.out]="breath() === 'Breathe out'" aria-hidden="true"></div>
+    <p class="breath-text" aria-live="polite">{{ breath() || 'Six slow breaths' }}</p>
+    <button class="btn light" (click)="toggleBreath()">{{ breath() && breath() !== 'Well done' ? 'Stop' : 'Breathe with me' }}</button>
+  </div>
+</section>
+
+<section class="challenge">
+  <app-art scene="sun" [photo]="brand.photos.challenge" alt="Morning yoga practice" />
+  <div>
+    <p class="eyebrow">Free live challenge</p>
+    <h2>14 mornings. <em>A little time for you.</em></h2>
+    <dl>
+      <dt>Starts</dt><dd>{{ brand.challenge.startLabel }}</dd>
+      <dt>Batches</dt><dd>7:00 AM or 6:30 PM IST</dd>
+      <dt>Session</dt><dd>{{ brand.challenge.minutes }} minutes, live online</dd>
+      <dt>Language</dt><dd>{{ brand.languages }}</dd>
+      <dt>Level</dt><dd>Beginners welcome</dd>
+      <dt>You need</dt><dd>A mat or a soft floor space</dd>
+      <dt>Certificate</dt><dd>On completion</dd>
+      <dt>Guide</dt><dd>{{ brand.instructor }}</dd>
+    </dl>
+    <button class="btn" (click)="reg.open('Free 14-Day Challenge')">Reserve my free spot</button>
+  </div>
+</section>
+
+<section class="wrap block story" id="story">
+  <app-art scene="leaf" [photo]="brand.photos.portrait" [alt]="'Portrait of ' + brand.instructor" />
+  <div>
+    <h2>Hi, I'm <em>{{ brand.firstName }}.</em></h2>
+    <p class="lead">Your guide to a more mindful way of moving.</p>
+    <p>I began practising to find a quieter part of my day. My classes are slow, clear and kind: you move as far as feels right, and rest whenever you like.</p>
+    <p>I teach in {{ brand.languages }}.</p>
+    <p class="note">Sample biography. Add the instructor's real qualifications, experience and social links here before launch.</p>
+    <p class="sign">{{ brand.firstName }}</p>
+  </div>
+</section>
+
+<section class="wrap block" id="programmes">
+  <h2>Find your <em>practice.</em></h2>
+  <div class="programmes">
+    @for (p of programmes; track p.slug) {
+      <article>
+        <a [routerLink]="['/programmes', p.slug]">
+          <app-art [scene]="p.art" [photo]="p.photo ?? ''" [alt]="p.name" />
+          <h3>{{ p.name }}</h3>
+        </a>
+        <p>{{ p.short }}</p>
+        <p class="meta">{{ p.level }} · {{ p.duration }} · {{ p.format }} · {{ p.language }}</p>
+        <p class="price">{{ inr(p.price) }}<small>{{ p.unit }}</small> <a class="link" [routerLink]="['/programmes', p.slug]">View and enrol</a></p>
+      </article>
+    }
+  </div>
+</section>
+
+<section class="wrap block" id="classes">
+  <h2>This week, <em>live.</em></h2>
+  <div class="days" role="group" aria-label="Choose a day">
+    @for (d of days; track d; let i = $index) {
+      <button [attr.aria-pressed]="day() === i + 1" (click)="day.set(i + 1)">{{ d }}</button>
+    }
+  </div>
+  <ul class="classes">
+    @for (c of dayClasses(); track c.time + c.name) {
+      <li>
+        <time>{{ c.time }}</time>
+        <div><strong>{{ c.name }}</strong><span>{{ c.min }} min · {{ c.level }} · {{ brand.firstName }}</span></div>
+        <button class="link" (click)="reg.open(c.name)">Reserve</button>
+      </li>
+    }
+  </ul>
+  <p class="note">Times in India Standard Time. Sample schedule.</p>
+</section>
+
+<section class="benefits">
+  <div class="wrap">
+    <h2>Small practices. <em>Meaningful moments.</em></h2>
+    <ul>@for (b of benefits; track b) { <li>{{ b }}</li> }</ul>
+    <p class="note">Experiences differ from person to person. Yoga classes are not medical care.</p>
+  </div>
+</section>
+
+<section class="wrap block quotes" id="stories">
+  <h2>Real people. <em>Personal journeys.</em></h2>
+  <figure aria-live="polite">
+    <blockquote>{{ stories[story()].quote }}</blockquote>
+    <figcaption>{{ stories[story()].who }} · {{ stories[story()].programme }} · Demonstration testimonial</figcaption>
+  </figure>
+  <button class="round" (click)="move(-1)" aria-label="Previous story">←</button>
+  <button class="round" (click)="move(1)" aria-label="Next story">→</button>
+</section>
+
+<section class="wrap block" id="membership">
+  <h2>Stay a <em>while.</em></h2>
+  <div class="days" role="group" aria-label="Billing period">
+    @for (b of billing; track b.id) {
+      <button [attr.aria-pressed]="cycle().id === b.id" (click)="cycle.set(b)">{{ b.label }}</button>
+    }
+  </div>
+  <div class="plans">
+    @for (p of plans; track p.name) {
+      <article [class.featured]="p.featured">
+        <h3>{{ p.name }}</h3>
+        <p class="price">{{ price(p.monthly) }}<small> / {{ cycle().months === 1 ? 'month' : cycle().months + ' months' }}</small></p>
+        <ul>@for (i of p.items; track i) { <li>{{ i }}</li> }</ul>
+        <button class="btn" (click)="reg.open(p.name + ' membership')">Choose {{ p.name }}</button>
+      </article>
+    }
+  </div>
+  <p class="note">Demonstration pricing. Renews at the end of each period until cancelled. Cancellation applies from the next period. No payment is taken on this demo.</p>
+</section>
+
+<section class="wrap block faq">
+  <h2>Questions, <em>answered.</em></h2>
+  @for (f of faqs; track f[0]) {
+    <details><summary>{{ f[0] }}</summary><p>{{ f[1] }}</p></details>
+  }
+</section>
+
+<section class="finale">
+  <app-art scene="sun" [photo]="brand.photos.finale" alt="" />
+  <div>
+    <h2>Your mat is <em>waiting.</em></h2>
+    <p>Start with a few quiet moments for yourself.</p>
+    <button class="btn" (click)="reg.open('Free 14-Day Challenge')">Begin my free journey</button>
+  </div>
+</section>

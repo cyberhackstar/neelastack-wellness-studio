@@ -1,0 +1,117 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { BRAND, FAQS, PROGRAMMES, inr } from './brand';
+import { Art, Registration } from './ui';
+
+@Component({
+  selector: 'app-programme',
+  imports: [RouterLink, Art],
+  template: `
+    @if (p(); as p) {
+      <article class="wrap detail">
+        <app-art [scene]="p.art" [photo]="p.photo ?? ''" [alt]="p.name" [eager]="true" />
+        <div>
+          <p class="eyebrow">{{ p.format }} · {{ p.level }}</p>
+          <h1>{{ p.name }}</h1>
+          <p class="lead">{{ p.short }}</p>
+          <p class="price">{{ inr(p.price) }}<small>{{ p.unit }}</small></p>
+          <button class="btn" (click)="reg.open(p.name)">Request enrolment</button>
+          <dl>
+            <dt>Duration</dt><dd>{{ p.duration }}</dd>
+            <dt>Schedule</dt><dd>{{ p.schedule }}</dd>
+            <dt>Language</dt><dd>{{ p.language }}</dd>
+            <dt>Instructor</dt><dd>{{ brand.instructor }}</dd>
+            <dt>Suits</dt><dd>{{ p.suits }}</dd>
+            <dt>Equipment</dt><dd>{{ p.equipment }}</dd>
+          </dl>
+          <h2>What you'll learn</h2>
+          <ul>@for (x of p.learn; track x) { <li>{{ x }}</li> }</ul>
+          <h2>Curriculum</h2>
+          <ol>@for (x of p.curriculum; track x) { <li>{{ x }}</li> }</ol>
+          <h2>Questions</h2>
+          @for (f of faqs; track f[0]) { <details><summary>{{ f[0] }}</summary><p>{{ f[1] }}</p></details> }
+          <p class="note">Cancellation and refunds: see the <a routerLink="/legal/refunds">refund policy</a>.</p>
+        </div>
+      </article>
+    } @else {
+      <section class="wrap simple"><h1>That practice isn't here.</h1><a class="btn" routerLink="/">Back home</a></section>
+    }
+  `,
+})
+export class ProgrammePage {
+  slug = input('');
+  protected p = computed(() => PROGRAMMES.find((x) => x.slug === this.slug()));
+  protected readonly brand = BRAND;
+  protected readonly faqs = FAQS.slice(0, 4);
+  protected readonly inr = inr;
+  protected readonly reg = inject(Registration);
+}
+
+@Component({
+  selector: 'app-challenge',
+  imports: [Art],
+  template: `
+    <section class="wrap detail campaign">
+      <app-art scene="sun" [photo]="brand.photos.challenge" alt="Morning yoga" [eager]="true" />
+      <div>
+        <p class="eyebrow">Free · Live online</p>
+        <h1>14 mornings. <em>A little time for you.</em></h1>
+        <p class="lead">Starts {{ brand.challenge.startLabel }}. {{ brand.challenge.minutes }} minutes a day with {{ brand.instructor }}.</p>
+        <button class="btn" (click)="reg.open('Free 14-Day Challenge')">Reserve my free spot</button>
+        <p>Beginners welcome. Choose 7:00 AM or 6:30 PM IST. Bring a mat or a soft floor space.</p>
+      </div>
+    </section>
+    <div class="sticky"><button class="btn" (click)="reg.open('Free 14-Day Challenge')">Reserve my free spot</button></div>
+  `,
+})
+export class ChallengePage {
+  protected readonly brand = BRAND;
+  protected readonly reg = inject(Registration);
+}
+
+@Component({
+  selector: 'app-bio',
+  imports: [RouterLink, Art],
+  template: `
+    <section class="bio">
+      <app-art scene="sit" [photo]="brand.photos.portrait" [alt]="brand.instructor" [eager]="true" />
+      <h1>{{ brand.instructor }}</h1>
+      <p>{{ brand.tagline }}</p>
+      <a class="btn" routerLink="/free-yoga-challenge">Free 14-day challenge</a>
+      <a class="btn ghost" routerLink="/" fragment="programmes">Programmes</a>
+      <a class="btn ghost" routerLink="/" fragment="classes">Live class schedule</a>
+      <a class="btn ghost" routerLink="/programmes/personal-coaching">Private sessions</a>
+      <a class="btn ghost" routerLink="/">Visit my website</a>
+      <p class="note">Demonstration page</p>
+    </section>
+  `,
+})
+export class BioPage {
+  protected readonly brand = BRAND;
+}
+
+const LEGAL: Record<string, [string, string]> = {
+  privacy: ['Privacy policy', 'This demo sends no personal data to any server. Only the chosen offer and batch are kept in your browser.'],
+  terms: ['Terms and conditions', 'Demonstration site. No services are sold and no contract is formed.'],
+  refunds: ['Refund policy', 'No payments are collected. The creator must publish their own cancellation and refund terms before launch.'],
+  wellness: ['Wellness disclaimer', 'Classes are for general wellbeing and are not medical advice. Speak to a qualified professional before starting if you have a health concern, and stop if something hurts.'],
+};
+
+@Component({
+  selector: 'app-legal',
+  imports: [RouterLink],
+  template: `<section class="wrap simple"><h1>{{ page()[0] }}</h1><p>{{ page()[1] }}</p><a class="btn" routerLink="/">Back home</a></section>`,
+})
+export class LegalPage {
+  slug = input('');
+  protected page = computed(() => LEGAL[this.slug()] ?? ['Page not found', 'This page does not exist.']);
+}
+
+@Component({
+  selector: 'app-login',
+  imports: [RouterLink],
+  template: `<section class="wrap simple"><h1>Student space <em>is on its way.</em></h1><p>Login and the student dashboard arrive in Phase 3. They are not built yet.</p><a class="btn" routerLink="/">Back home</a></section>`,
+})
+export class LoginPage {}
+
+export const LEGAL_SLUGS = Object.keys(LEGAL);
