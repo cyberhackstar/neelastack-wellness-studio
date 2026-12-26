@@ -21,6 +21,8 @@ public class Registration {
     @Column(name = "created_at")
     private Instant createdAt;
 
+    private String status = "new";
+
     protected Registration() {}
 
     Registration(String kind, String offer, String batch, String name, String phone, String email) {
@@ -33,6 +35,9 @@ public class Registration {
         this.createdAt = Instant.now();
     }
 
+    public Long getId() { return id; }
+    public String getStatus() { return status; }
+    void setStatus(String status) { this.status = status; }
     public String getKind() { return kind; }
     public String getOffer() { return offer; }
     public String getBatch() { return batch; }

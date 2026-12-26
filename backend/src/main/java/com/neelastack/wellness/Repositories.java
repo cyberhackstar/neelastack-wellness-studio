@@ -19,3 +19,5 @@ interface RegistrationRepository extends JpaRepository<Registration, Long> {
     boolean existsByKindAndOfferAndPhone(String kind, String offer, String phone);
     List<Registration> findAllByOrderByCreatedAtDesc();
 }
+
+interface ClassRepository extends JpaRepository<ClassSlot, Long> {}

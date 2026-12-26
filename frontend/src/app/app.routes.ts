@@ -9,6 +9,7 @@ export const routes: Routes = [
   { path: 'start', redirectTo: 'free-yoga-challenge' },
   { path: 'link-in-bio', title: 'Anaya Mehra · Links', loadComponent: () => pages().then((m) => m.BioPage) },
   { path: 'student-login', title: 'Student login · AĀRA', loadComponent: () => pages().then((m) => m.LoginPage) },
+  { path: 'admin', title: 'Studio · AĀRA', loadComponent: () => import('./admin').then((m) => m.Admin) },
   { path: 'legal/:slug', title: 'Policies · AĀRA', loadComponent: () => pages().then((m) => m.LegalPage) },
   { path: '**', redirectTo: '' },
 ];

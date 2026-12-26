@@ -23,7 +23,7 @@ export class App {
       if (e instanceof NavigationEnd) {
         this.menu.set(false);
         this.reg.close();
-        this.bare.set(e.urlAfterRedirects.startsWith('/link-in-bio'));
+        this.bare.set(/^\/(link-in-bio|admin)/.test(e.urlAfterRedirects));
       }
     });
   }

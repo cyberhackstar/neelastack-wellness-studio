@@ -1,0 +1,91 @@
+<div class="studio">
+  <header>
+    <h1>{{ brand.name }} studio</h1>
+    @if (signedIn()) { <button class="link" (click)="signOut()">Sign out</button> } @else { <a class="link" routerLink="/">Website</a> }
+  </header>
+  @if (!live) { <p class="banner">Demonstration: sample data. Nothing is saved or sent.</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+  @if (!signedIn()) {
+    <form [formGroup]="login" (ngSubmit)="signIn()">
+      @if (live) {
+        <label>User name<input formControlName="user" autocomplete="username" /></label>
+        <label>Password<input formControlName="password" type="password" autocomplete="current-password" /></label>
+      }
+      <button class="btn" type="submit" [disabled]="busy()">{{ live ? 'Sign in' : 'Open demo studio' }}</button>
+    </form>
+  } @else {
+    <nav class="days" aria-label="Studio sections">
+      <button [attr.aria-pressed]="tab() === 'signups'" (click)="tab.set('signups')">Sign-ups ({{ fresh() }} new)</button>
+      <button [attr.aria-pressed]="tab() === 'classes'" (click)="tab.set('classes')">Classes</button>
+      <button [attr.aria-pressed]="tab() === 'seats'" (click)="tab.set('seats')">Seats</button>
+    </nav>
+
+    @switch (tab()) {
+      @case ('signups') {
+        <div class="tools">
+          <input type="search" aria-label="Search sign-ups" placeholder="Search name, phone or offer" (input)="search.set($any($event.target).value)" />
+          <button class="btn small ghost" (click)="refresh()" [disabled]="busy()">Refresh</button>
+          <button class="btn small ghost" (click)="exportCsv()">CSV</button>
+        </div>
+        <ul>
+          @for (s of shown(); track s.id) {
+            <li>
+              <div>
+                <strong>{{ s.name }}</strong> @if (s.status === 'new') { <span class="tag">New</span> }
+                <p>{{ s.offer === 'challenge' ? '14-day challenge' : s.offer }} {{ batchLabel(s.batch) }}</p>
+                <p>{{ s.phone }} · {{ s.createdAt.slice(0, 10) }}</p>
+              </div>
+              <div class="row">
+                <a class="link" [href]="whatsapp(s.phone)" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                <button class="link" (click)="mark(s)" [disabled]="busy()">{{ s.status === 'new' ? 'Mark contacted' : 'Mark new' }}</button>
+                <button class="link" (click)="erase(s)" [disabled]="busy()">Delete</button>
+              </div>
+            </li>
+          } @empty { <li>No sign-ups to show.</li> }
+        </ul>
+      }
+      @case ('classes') {
+        @if (editing() === null) {
+          <button class="btn" (click)="edit()">Add a class</button>
+        } @else {
+          <form [formGroup]="slot" (ngSubmit)="save()">
+            <label>Class name<input formControlName="name" /></label>
+            <label>Day
+              <select formControlName="day">@for (d of days; track d; let i = $index) { <option [ngValue]="i + 1">{{ d }}</option> }</select>
+            </label>
+            <label>Start time (IST)<input formControlName="time" type="time" /></label>
+            <label>Minutes<input formControlName="min" type="number" min="10" max="180" /></label>
+            <label>Level<input formControlName="level" /></label>
+            <button class="btn" type="submit" [disabled]="busy()">Save class</button>
+            <button class="link" type="button" (click)="editing.set(null)">Cancel</button>
+          </form>
+        }
+        <ul>
+          @for (c of classes(); track c.id) {
+            <li>
+              <div><strong>{{ c.name }}</strong><p>{{ days[c.day - 1] }} · {{ c.time }} · {{ c.min }} min · {{ c.level }}</p></div>
+              <div class="row">
+                <button class="link" (click)="edit(c)">Edit</button>
+                <button class="link" (click)="remove(c)" [disabled]="busy()">Remove</button>
+              </div>
+            </li>
+          } @empty { <li>No classes yet.</li> }
+        </ul>
+      }
+      @case ('seats') {
+        <ul>
+          @for (b of seats(); track b.id) {
+            <li>
+              <div><strong>Challenge {{ batchLabel(b.id) }}</strong><p>{{ b.taken }} registered</p></div>
+              <div class="row">
+                <input #n type="number" min="0" max="1000" [value]="b.capacity" [attr.aria-label]="'Seats for ' + batchLabel(b.id)" />
+                <button class="btn small" (click)="setSeats(b, n.value)" [disabled]="busy()">Save</button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</div>

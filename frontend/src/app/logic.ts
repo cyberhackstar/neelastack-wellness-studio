@@ -12,12 +12,12 @@ export function recommend(need: string): Programme {
 const IST = 330 * 60_000;
 
 /** Next class after `now`, evaluated in IST whatever the visitor's time zone. */
-export function nextClass(now: Date) {
+export function nextClass(now: Date, classes: typeof CLASSES = CLASSES) {
   const ist = new Date(now.getTime() + IST);
   for (let ahead = 0; ahead <= 7; ahead++) {
     const d = new Date(ist.getTime() + ahead * 86_400_000);
     const day = d.getUTCDay() || 7;
-    const found = CLASSES.filter((c) => c.day === day)
+    const found = classes.filter((c) => c.day === day)
       .sort((a, b) => a.time.localeCompare(b.time))
       .find((c) => {
         const [h, m] = c.time.split(':').map(Number);

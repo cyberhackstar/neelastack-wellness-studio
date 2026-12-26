@@ -40,6 +40,9 @@ jobs:
           curl --fail --retry 30 --retry-delay 3 --retry-all-errors http://127.0.0.1:8088/api/challenge/batches
           curl --fail -H 'Content-Type: application/json' -d '{"kind":"challenge","offer":"x","batch":"am","name":"CI","phone":"+919876543210","consent":true}' http://127.0.0.1:8088/api/registrations
           curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/registrations | grep CI
+          curl --fail http://127.0.0.1:8088/api/classes | grep "Slow Sunday"
+          curl --fail -u admin:ci-only http://127.0.0.1:8088/api/admin/batches
+          curl --fail http://127.0.0.1:8088/admin/ | grep -i "studio"
           curl --fail http://127.0.0.1:8088/programmes/move-with-ease/ | grep "Move With Ease"
       - if: failure()
         run: docker compose logs

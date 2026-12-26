@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Base64;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,6 +80,34 @@ class RegistrationTest {
         assertEquals(201, call("/api/registrations", noConsent.replace("false", "true")).statusCode());
         assertEquals(401, call("/api/admin/registrations", null).statusCode());
         assertTrue(call("/api/challenge/batches", null).body().contains("seatsLeft"));
+    }
+
+    private int admin(String method, String path, String body) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Basic " + Base64.getEncoder().encodeToString("admin:test-only".getBytes()))
+                .header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString()).statusCode();
+    }
+
+    @Test
+    void adminManagesClassesAndSignUps() throws Exception {
+        var slot = "{\"day\":1,\"time\":\"09:15\",\"name\":\"Test Class\",\"min\":30,\"level\":\"All levels\"}";
+        assertEquals(401, call("/api/admin/classes", slot).statusCode());
+        assertEquals(400, admin("POST", "/api/admin/classes", slot.replace("09:15", "25:00")));
+        assertEquals(201, admin("POST", "/api/admin/classes", slot));
+        assertTrue(call("/api/classes", null).body().contains("Test Class"));
+        Long classId = jdbc.queryForObject("SELECT id FROM class_slot WHERE name = 'Test Class'", Long.class);
+        assertEquals(204, admin("DELETE", "/api/admin/classes/" + classId, null));
+
+        jdbc.update("UPDATE batch SET capacity = 1 WHERE id = 'am'");
+        service.register(challenge("+919876543210"));
+        Long id = jdbc.queryForObject("SELECT id FROM registration", Long.class);
+        assertEquals(204, admin("PUT", "/api/admin/registrations/" + id, "{\"status\":\"contacted\"}"));
+        assertEquals(204, admin("DELETE", "/api/admin/registrations/" + id, null));
+        service.register(challenge("+919111111111"));
+        assertEquals(1, registrations.count());
     }
 
     @Test

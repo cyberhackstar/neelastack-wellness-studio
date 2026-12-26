@@ -1,5 +1,7 @@
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { environment } from '../environments/environment';
+import { ClassSlot, api } from './api';
 import { BILLING, BRAND, CLASSES, FAQS, NEEDS, PLANS, PROGRAMMES, STORIES, inr } from './brand';
 import { nextClass, recommend } from './logic';
 import { Art, Registration } from './ui';
@@ -24,8 +26,11 @@ export class Home {
 
   protected readonly need = signal('');
   protected readonly match = computed(() => (this.need() ? recommend(this.need()) : null));
+  /** The live site shows only the saved schedule, never the sample one. */
+  private readonly classes = signal<ClassSlot[]>(environment.live ? [] : CLASSES);
+  protected readonly scheduleNote = signal(environment.live ? 'Loading the schedule…' : 'Sample schedule.');
   protected readonly day = signal(1);
-  protected readonly dayClasses = computed(() => CLASSES.filter((c) => c.day === this.day()).sort((a, b) => a.time.localeCompare(b.time)));
+  protected readonly dayClasses = computed(() => this.classes().filter((c) => c.day === this.day()).sort((a, b) => a.time.localeCompare(b.time)));
   protected readonly next = signal<ReturnType<typeof nextClass>>(null);
   protected readonly cycle = signal(BILLING[0]);
   protected readonly story = signal(0);
@@ -37,10 +42,20 @@ export class Home {
   constructor() {
     // Clock-dependent values run in the browser so prerendered HTML never goes stale.
     afterNextRender(() => {
-      this.next.set(nextClass(new Date()));
+      void this.loadSchedule();
       this.day.set(new Date().getDay() || 7);
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+  private async loadSchedule() {
+    try {
+      // In the demo this returns the sample data, including any demo studio edits.
+      this.classes.set(await api<ClassSlot[]>('GET', '/api/classes'));
+      if (environment.live) this.scheduleNote.set('');
+      this.next.set(nextClass(new Date(), this.classes()));
+    } catch {
+      this.scheduleNote.set('The schedule could not be loaded. Please try again shortly.');
+    }
   }
   protected price(monthly: number) {
     const c = this.cycle();

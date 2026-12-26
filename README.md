@@ -20,9 +20,10 @@ Node 22+.
 Open http://localhost:8088. Put HTTPS in front (for example your existing reverse
 proxy) before collecting real details: the admin login uses HTTP Basic.
 
-- Sign-ups: `/api/admin/registrations` or `/api/admin/registrations.csv` (user `admin`)
+- Instructor studio: `/admin` (user `admin`, your `ADMIN_PASSWORD`)
+- The demo build opens `/admin` with sample data and no password
 - Seats left: `GET /api/challenge/batches`
-- Batch capacity (demo value 30): the `batch` table
+- Batch capacity (demo value 30): the Seats tab in the studio
 - Class "Reserve" buttons record interest only; they do not book a dated seat
 
 ## Customise for a client
@@ -40,7 +41,7 @@ proxy) before collecting real details: the admin login uses HTTP Basic.
 | 1. Design system, homepage, programme pages, mobile | Built. Photography is placeholder illustration (see docs/photo-prompts.md) |
 | 2. Campaign pages, registration, booking | Partial: challenge page and link-in-bio; registration is local demo only |
 | 3. Student dashboard | Not started |
-| 4. Instructor admin | Not started |
+| 4. Instructor admin | Partial: `/admin` for sign-ups, weekly classes and challenge seats. No content editing |
 | 5. Java 21 / Spring Boot backend, Razorpay, integrations | Partial: registration API, batch capacity, CSV export. No payments or messaging |
 | 6. Testing, performance, security, deployment | Unit tests for core logic only |
 

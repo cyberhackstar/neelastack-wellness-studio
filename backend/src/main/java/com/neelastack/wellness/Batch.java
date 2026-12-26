@@ -13,4 +13,5 @@ public class Batch {
 
     public String getId() { return id; }
     public int getCapacity() { return capacity; }
+    void setCapacity(int capacity) { this.capacity = capacity; }
 }
