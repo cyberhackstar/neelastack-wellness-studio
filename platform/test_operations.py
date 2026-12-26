@@ -58,13 +58,26 @@ class OpsTest(unittest.TestCase):
         notify(self.reg,'lotus',send)
         send.assert_called_once()
         perform(self.reg,'/monitor',dict(slug='lotus',enabled=True))
-        with patch('worker.health'),patch('worker.subprocess.run',side_effect=[OSError(),None]) as command:
+        with patch('worker.health'),patch('worker.backend_errors',return_value=0),patch('worker.subprocess.run',side_effect=[OSError(),None]) as command:
             run(self.reg,self.home)
             self.assertIn('Backup failed (OSError)',self.service()['issues'])
             run(self.reg,self.home)
             run(self.reg,self.home)
             self.assertEqual(2,command.call_count)
             self.assertEqual(str(today()),self.service()['lastBackup'])
+
+    def test_launch_requires_explicit_scope_and_never_retries_uncertain_apply(self):
+        self.approve()
+        run(self.reg,self.home)
+        perform(self.reg,'/launch',dict(slug='lotus',confirmed=True))
+        with patch('worker.verify',return_value=True),patch('worker.subprocess.check_output',return_value=b''),patch('worker.subprocess.run',side_effect=[None,TimeoutError()]) as command:
+            run(self.reg,self.home)
+            command.assert_not_called()
+            os.environ['SAAS_FIRST_DEPLOY']='lotus'
+            run(self.reg,self.home)
+            run(self.reg,self.home)
+            self.assertEqual(command.call_count,2)
+            self.assertEqual('deployment requires review',self.service()['provision'])
 
     def mandate(self):
         self.approve()

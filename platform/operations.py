@@ -93,7 +93,9 @@ def perform(registry,action,data):
         path.unlink()
         slug=row['slug']
         action='/prepare'
+        verified=True
     else:
+        verified=False
         slug=field(data,'slug',37)
     row=registry.records().get(slug)
     check(row is not None,'Unknown studio')
@@ -101,8 +103,14 @@ def perform(registry,action,data):
     services=read(file)
     service=services.setdefault(slug,{})
     if action=='/prepare':
-        check(service.get('provision') not in ('ready','queued'),'Already prepared or queued')
+        check(not service.get('provision'),'Already prepared or queued')
         service['provision']='queued'
+        if verified:service['verifiedToken']=token
+    elif action=='/launch':
+        check(service.get('verifiedToken') and service.get('provision')=='ready','Prepare and verify this studio first')
+        check(not row['suspended'] and row['until']>=str(today()),'Inactive licence')
+        check(data.get('confirmed') is True,'Confirm first deployment')
+        service['provision']='launch queued'
     elif action=='/monitor':
         service['monitor']=data.get('enabled') is True
     elif action=='/backup':

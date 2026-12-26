@@ -161,6 +161,11 @@ function operationPanel(row){
   panel.append(label,node('p','Last check · '+(s.checked||'Pending')+' · Last backup · '+(s.lastBackup||'None recorded')));
   for(const issue of problems)panel.append(node('p',issue));
   if(!s.provision)buttons.append(action('Prepare new installation','/prepare',{slug},'Only for a new studio. Existing environment files will be preserved.'));
+  if(s.verifiedToken&&s.provision==='ready'&&!row.suspended){
+    buttons.append(action('Queue first deployment','/launch',{slug,confirmed:true},
+      'Launch a new production installation on the next worker run? Confirm credentials, release revision, domain and port are approved.'));
+  }
+  if(s.errors!==undefined)panel.append(node('p','Backend errors in recent logs · '+s.errors));
   buttons.append(action(s.monitor?'Pause checks and backups':'Enable checks and daily backups','/monitor',{slug,enabled:!s.monitor},
     s.monitor?'Stop scheduled monitoring and backups?':'Confirm this studio is deployed and its backup location has sufficient space.'));
   if(s.monitor&&!s.backupRequested)buttons.append(action('Queue backup','/backup',{slug}));

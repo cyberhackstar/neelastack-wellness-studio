@@ -5,10 +5,10 @@ python3 platform/test_console.py
 python3 platform/test_operations.py
 tmp=$(mktemp -d)
 STUDIO_OPERATOR_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
-export STUDIO_OPERATOR_KEY
+export STUDIO_OPERATOR_KEY STUDIO_INBOX="$tmp/applications"
 python3 platform/console.py "$tmp/registry" &
 pid=$!
-python3 platform/signup.py "$tmp/registry/inbox" http://127.0.0.1:4100 &
+python3 platform/signup.py "$STUDIO_INBOX" http://127.0.0.1:4100 &
 intake=$!
 trap 'kill "$pid" "$intake"; rm -rf "$tmp"' EXIT
 curl --fail --retry 4 --retry-connrefused http://127.0.0.1:4099/ -o /dev/null

@@ -12,7 +12,7 @@ import subprocess
 from email.message import EmailMessage
 from billing import Provider, reconcile
 from console import Registry, check, save, today
-from operations import locked, read, event
+from operations import locked, read, event, verify
 from prepare import prepare
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -83,6 +83,36 @@ def backup(registry,slug,folder):
     with locked(registry):event(registry,slug,'Backup completed and archive contents checked')
 
 
+def launch(registry,home,row,service):
+    slug=row['slug']
+    check(slug in os.environ.get('SAAS_FIRST_DEPLOY','').split(','))
+    check(not row['suspended'] and row['until']>=str(today()))
+    check(verify(row['domain'],service['verifiedToken']))
+    project='wellness-'+slug+'-production'
+    for args in (['ps','-aq'],['volume','ls','-q']):
+        existing=subprocess.check_output(['docker',*args,'--filter','label=com.docker.compose.project='+project],timeout=15)
+        check(not existing.strip(),'Existing project requires manual release')
+    command=['python3',str(ROOT/'deploy/release.py'),'--studio',slug,'production',str(home/'env'/(slug+'.env'))]
+    subprocess.run(command,check=True,capture_output=True,timeout=60)
+    # Claim before Docker changes. Never retry an ambiguous deployment.
+    update(registry,slug,provision='deployment requires review')
+    subprocess.run(command+['--apply'],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=2400)
+    health(row)
+    update(registry,slug,provision='deployed')
+    with locked(registry):event(registry,slug,'First deployment healthy. Check routing before sharing.')
+
+
+def backend_errors(slug):
+    project='wellness-'+slug+'-production'
+    ids=subprocess.check_output(['docker','ps','-q','--filter','label=com.docker.compose.project='+project,
+                                 '--filter','label=com.docker.compose.service=backend'],timeout=10).split()
+    check(len(ids)==1)
+    lines=subprocess.check_output(['docker','logs','--since','15m','--tail','1000',ids[0].decode()],
+                                  stderr=subprocess.STDOUT,timeout=15)
+    # Retain only the count, never log contents or student data.
+    return sum(b' ERROR ' in line for line in lines.splitlines())
+
+
 def run(registry,home):
     file=registry.root/'services.json'
     for slug,service in read(file).items():
@@ -102,12 +132,21 @@ def run(registry,home):
             update(registry,slug,provision='ready')
             with locked(registry):event(registry,slug,'Environment and media prepared. Configure providers and deploy.')
         if service.get('provision')=='queued':attempt('Setup needs review',provision)
+        if service.get('provision')=='launch queued':
+            attempt('Launch preflight or deployment failed',lambda:launch(registry,home,row,service))
+        if service.get('provision')=='deployment requires review':
+            issues.append('Check deployment manually before retrying')
         if service.get('billing'):
             attempt('Billing needs review',lambda:reconcile(registry,slug,Provider()))
         if service.get('notify'):
             attempt('Reminder needs review',lambda:notify(registry,slug))
         if service.get('monitor'):
             attempt('Studio unavailable',lambda:health(row))
+            def logs():
+                count=backend_errors(slug)
+                update(registry,slug,errors=count)
+                if count:issues.append('Backend reported errors')
+            attempt('Log check failed',logs)
             if service.get('backupRequested') or service.get('lastBackup')!=str(today()):
                 attempt('Backup failed',lambda:backup(registry,slug,home/'backups'))
         if any(v=='uncertain' for v in read(file)[slug].get('attempts',{}).values()):
