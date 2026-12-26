@@ -33,6 +33,13 @@ class OpsTest(unittest.TestCase):
     def service(self):
         return self.reg.snapshot()['services']['lotus']
 
+    def test_dedicated_inbox_permissions(self):
+        self.inbox.chmod(0o2770)
+        proof=apply(self.inbox,self.data)
+        token=proof['value'].split('=')[1]
+        self.assertEqual(0o640,(self.inbox/(token+'.json')).stat().st_mode & 0o777)
+        self.assertEqual(0o700,self.reg.root.stat().st_mode & 0o777)
+
     def test_signup_and_setup(self):
         for values in ({'consent':False},{'slug':'../db'},{'domain':'https://example.com/path'}):
             with self.assertRaises(ValueError):apply(self.inbox,dict(self.data,**values))
@@ -78,6 +85,46 @@ class OpsTest(unittest.TestCase):
             run(self.reg,self.home)
             self.assertEqual(command.call_count,2)
             self.assertEqual('deployment requires review',self.service()['provision'])
+
+    def test_first_launch_with_approved_identity(self):
+        self.approve()
+        run(self.reg,self.home)
+        perform(self.reg,'/launch',dict(slug='lotus',confirmed=True))
+        os.environ['SAAS_FIRST_DEPLOY']='lotus'
+        with patch('worker.verify',return_value=True) as verify,patch('worker.subprocess.check_output',return_value=b''),patch('worker.subprocess.run') as command,patch('worker.health') as health:
+            run(self.reg,self.home)
+            run(self.reg,self.home)
+            verify.assert_called_once_with('lotus.example.com',self.approval['token'])
+            health.assert_called_once()
+            self.assertEqual(2,command.call_count)
+            self.assertNotIn('--apply',command.call_args_list[0].args[0])
+            self.assertEqual('--apply',command.call_args_list[1].args[0][-1])
+            self.assertEqual('deployed',self.service()['provision'])
+
+    def test_next_cycle_reconciles_once(self):
+        client=self.mandate()
+        reconcile(self.reg,'lotus',client)
+        reconcile(self.reg,'lotus',client)
+        first=self.reg.records()['lotus']
+        second=dict(self.invoice,id='inv_B',order_id='order_B',payment_id='pay_B',
+                    billing_start=self.start+30*86400,billing_end=self.start+60*86400)
+        self.responses['payments/pay_B']=dict(self.payment,id='pay_B',order_id='order_B')
+        self.responses['invoices?subscription_id=sub_A&count=100']['items']=[second,self.invoice]
+        reconcile(self.reg,'lotus',client)
+        reconcile(self.reg,'lotus',client)
+        self.assertGreater(self.reg.records()['lotus']['until'],first['until'])
+        self.assertEqual(2,len(self.reg.ledger()))
+        self.assertEqual(2500,self.reg.snapshot()['monthly'])
+
+    def test_mail_success_once(self):
+        self.approve()
+        self.reg.change('/studios',dict(self.reg.records()['lotus'],until=str(today())))
+        perform(self.reg,'/reminders',dict(slug='lotus',enabled=True))
+        send=Mock()
+        notify(self.reg,'lotus',send)
+        notify(self.reg,'lotus',send)
+        send.assert_called_once()
+        self.assertEqual(['sent'],list(self.service()['attempts'].values()))
 
     def mandate(self):
         self.approve()

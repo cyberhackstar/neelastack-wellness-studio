@@ -30,7 +30,10 @@ def apply(folder,data):
         check(sum(1 for _ in folder.glob("*.json"))<200,"Applications temporarily paused")
         token=secrets.token_hex(24)
         until=str(today()+dt.timedelta(days=13))
-        save(folder/(token+".json"),dict(row,until=until))
+        target=folder/(token+".json")
+        save(target,dict(row,until=until))
+        if folder.stat().st_mode & 0o2000:
+            target.chmod(0o640)
     return dict(host="_neelastack."+row['domain'],value="neelastack="+token,until=until)
 
 
@@ -75,7 +78,8 @@ if __name__=="__main__":
     args=parser.parse_args()
     check(re.fullmatch(r"https://[a-z0-9.-]+|http://127\.0\.0\.1:4100",args.origin))
     args.inbox.mkdir(mode=0o700,parents=True,exist_ok=True)
-    check(not args.inbox.stat().st_mode & 0o077,"Private inbox required")
+    mode=args.inbox.stat().st_mode
+    check(not mode & 0o077 or mode & 0o7777==0o2770,"Private inbox or dedicated setgid intake folder required")
     server=ThreadingHTTPServer(("127.0.0.1",4100),Signup)
     server.folder=args.inbox
     server.origin=args.origin

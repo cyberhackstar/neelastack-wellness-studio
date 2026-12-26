@@ -2,6 +2,8 @@
 
 This is a single-host operator console for separately deployed studios. Each studio still has its own Compose network, Postgres volume, upload volume, media directory, owner sign-in and provider keys. A studio receives only its own read-only policy directory. The console has no Docker access, no student database access and no public route. Operators control licences. Instructors use the existing /admin dashboard.
 
+For self-service requests, DNS verification, first deployment, subscription billing, renewal emails and scheduled backups, follow [Studio operations](OPERATIONS.md). The original manual setup remains available.
+
 ## Start privately
 
 Use Python 3.10+ with system time zone data. Run one console process on the deployment host as the operator who manages releases. Keep the registry on a persistent local filesystem outside Git. Use an owner-only service environment file for a long-lived key. To try it interactively, generate a key once with `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`, store it securely, then run the following in Bash.
@@ -32,4 +34,4 @@ python3 platform/prepare.py "$HOME/.wellness/registry" lotus "$HOME/.wellness/en
 
 Changes apply on the next backend request. Reload the site to refresh controls. A suspended or expired studio cannot accept new registrations, bookings, orders, subscription starts, checkout recovery or most admin changes. Students can sign in, access their existing purchases and cancel. Owners can still process refunds and handle existing classes. Webhooks and payment reconciliation continue. Existing Razorpay mandates are not cancelled automatically. Review ongoing charges with the instructor before suspension. Pending opt-in follow-ups may resume if re-enabled before their delivery window closes.
 
-Record payments only after verification against your billing system. The dashboard counts monthly fees of active paid licences as projected recurring revenue. Cash received sums manual INR entries dated this month in India. The last 50 entries are displayed. Recording money does not renew access. Edit the licence end date separately. The console does not collect payments, issue tax invoices or reconcile SaaS charges automatically. The registry keeps current policies and manual receipts. Keep a separate change record and restrict access to the operator.
+Record payments only after verification against your billing system. The dashboard counts monthly fees of active paid licences as projected recurring revenue. Cash received sums confirmed subscription receipts and manual INR entries dated this month in India. The last 50 entries are displayed. Manual entries do not extend access. An optional worker reconciles provider payments. Never also enter those payments manually. This ledger does not issue tax invoices or automatically reverse refunds. Keep a separate change record and restrict access to the operator.
