@@ -63,7 +63,7 @@ export class Registration {
           <p class="eyebrow">{{ live ? 'Request received' : 'Saved on this device' }}</p>
           <h2 id="sheet-title">Thank you, <em>{{ done() }}</em>.</h2>
           @if (live) {
-            <p>Your details are saved. If this number was already registered, your earlier choice stays. No confirmation message is sent yet.</p>
+            <p>Your details are saved. If this number was already registered, your earlier choice stays. If you provided an email, check your inbox for updates.</p>
           } @else {
             <p>This is a demonstration: nothing was sent and no seat was booked on a server.</p>
           }

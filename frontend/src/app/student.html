@@ -3,7 +3,10 @@
   @if (!live) { <p class="note">Interactive demo · Sample bookings reset when you reload. No messages or payments.</p> }
   <p role="status" aria-live="polite">{{ note() }}</p>
   @if (data(); as me) {
-    <h1>Your <em>practice.</em></h1>
+    <div class="student-welcome"><div><h1>Your <em>practice.</em></h1>
+      <p>{{ upcoming().length }} upcoming · {{ done() }} lessons completed</p></div>
+      <img [src]="brand.photos.challenge" alt="" width="148" height="176" />
+    </div>
     <div class="tools">
       <span>{{ me.email }}</span>
       <button class="link" (click)="reload()" [disabled]="busy()">Refresh</button>
@@ -26,14 +29,14 @@
               <button class="link" [disabled]="busy()" (click)="cancel(s)">Confirm cancellation</button>
               <button class="link" (click)="cancelling.set(0)">Keep it</button>
             } @else {
-              <a href="#available" class="link" (click)="moving.set(s.id)">Reschedule</a>
+              <button type="button" class="link" (click)="move(s.id)">Reschedule</button>
               <button class="link" (click)="cancelling.set(s.id)">Cancel</button>
             }
           }
         </div>
       </article>
     } @empty { <p>Choose your next class below.</p> }
-    <h2 id="available">Free live classes</h2>
+    <h2 id="available" tabindex="-1">Free live classes</h2>
     @if (moving()) {
       <p>Choose a new time. Your current place stays reserved until the switch succeeds.
         <button class="link" (click)="moving.set(undefined)">Stop rescheduling</button></p>

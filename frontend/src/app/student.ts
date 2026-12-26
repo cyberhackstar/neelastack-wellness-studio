@@ -93,10 +93,16 @@ export class Student {
     if(key===this.key) this.data.set(result);
   }
   reload(){return this.run(()=>this.refresh());}
+  move(id:number){
+    this.moving.set(id);
+    this.cancelling.set(0);
+    document.getElementById('available')?.focus();
+  }
   book(s:Session){return this.run(async()=>{
     const result=await reserve(this.key,s.id,this.moving());
     this.moving.set(undefined); this.cancelling.set(0);
     await this.refresh();
+    window.scrollTo({top:0,behavior:'instant'});
     this.note.set(result.state==='waiting'?'You’re on the waitlist. We’ll offer the seat automatically.':'Your place is reserved.');
   });}
   cancel(s:Session){return this.run(async()=>{

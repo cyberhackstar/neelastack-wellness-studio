@@ -142,7 +142,7 @@ export const STORIES = [
 export const FAQS = [
   ['Can complete beginners join?', 'Yes. Every class offers easier options, and Yoga Foundations starts from the very beginning.'],
   ['What equipment do I need?', 'A mat and comfortable clothing. A cushion or strap is helpful.'],
-  ['How do I join a live class?', 'Registered students receive a private joining link before class.'],
+  ['How do I join a live class?', 'For dated reservations, open your student space 15 minutes before class to see the join button.'],
   ['Are recordings available?', 'Recordings depend on your programme or membership.'],
   ['What happens if I miss a class?', 'Join another batch or watch the recording if your plan includes it.'],
   ['Can I change my batch?', 'Yes, subject to seats in the other batch.'],

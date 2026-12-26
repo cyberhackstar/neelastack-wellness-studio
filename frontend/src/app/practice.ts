@@ -39,10 +39,19 @@ export async function saveCopy(data:Copy) {
 }
 function demo() {
   if(!sample) {
-    const dates=CLASSES.slice(0,6).map((c,i)=>({
-      id:i+1,title:c.name,starts:new Date(Date.now()+(i+1)*86400000).toISOString(),
-      minutes:c.min,capacity:12,available:i===2?0:8,waiting:0,cancelled:false
-    }));
+    const now=Date.now();
+    const ist=new Date(now+330*60000);
+    const dates=CLASSES.map((c,i)=>{
+      const [hours,minutes]=c.time.split(':').map(Number);
+      const offset=(c.day-(ist.getUTCDay()||7)+7)%7;
+      let start=Date.UTC(ist.getUTCFullYear(),ist.getUTCMonth(),ist.getUTCDate()+offset,hours,minutes)-330*60000;
+      if(start<=now+60000) start+=7*86400000;
+      return {
+      id:i+1,title:c.name,starts:new Date(start).toISOString(),
+      minutes:c.min,capacity:12,available:8,waiting:0,cancelled:false
+      };
+    }).sort((a,b)=>a.starts.localeCompare(b.starts)).slice(0,6);
+    dates[2].available=0;
     sample={email:'priya@example.com',dates,bookings:[{...dates[0],state:'booked'}],lessons:[],
       orders:[{order_id:'Demo 001',name:'Yoga Foundations',amount:129900,status:'paid',created_at:new Date().toISOString()}]};
   }
@@ -68,6 +77,7 @@ export async function reserve(key:string,id:number,replace?:number) {
   const state=item.available?'booked':'waiting';
   if(item.available) item.available--; else item.waiting++;
   db.bookings.push({...item,state});
+  db.bookings.sort((a,b)=>a.starts.localeCompare(b.starts));
   return {state};
 }
 export async function withdraw(key:string,id:number) {

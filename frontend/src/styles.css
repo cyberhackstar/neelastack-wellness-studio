@@ -264,3 +264,10 @@
   .certificate { display:block; position:absolute; inset:0 0 auto; padding:4rem 2rem; border:2px solid var(--forest); text-align:center; }
   .practice:has(.certificate) > :not(.certificate), body:has(.certificate) :is(header,footer) { display:none; }
 }
+
+app-student .block { padding-top:2rem; }
+.student-welcome { display:flex; align-items:center; justify-content:space-between; margin-block:1.6rem; gap:1rem; }
+.student-welcome img { width:clamp(6rem,25vw,13rem); aspect-ratio:4/5; height:auto; object-fit:cover; border-radius:8rem 8rem .35rem .35rem; }
+.student-welcome p { margin-top:1rem; font-size:.9rem; }
+.student-welcome h1 { font-size:clamp(2.3rem,7vw,5rem); }
+.practice #available { scroll-margin-top:5rem; }
