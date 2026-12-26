@@ -20,6 +20,9 @@ services:
       context: .
       dockerfile: deploy/api.Dockerfile
     environment:
+      PUSH_PUBLIC_KEY: ${PUSH_PUBLIC_KEY:-}
+      PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}
+      PUSH_CONTACT: ${PUSH_CONTACT:-}
       UPLOAD_QUOTA_MB: ${UPLOAD_QUOTA_MB:-5120}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       DB_URL: jdbc:postgresql://db:5432/wellness

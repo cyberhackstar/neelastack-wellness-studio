@@ -39,6 +39,40 @@ class PracticeTest {
         assertThrows(ResponseStatusException.class,()->access.student(key));
     }
 
+    @Test @org.springframework.transaction.annotation.Transactional
+    void pushRemindersAreOptInAndDeduplicated() throws Exception {
+        var gateway=org.mockito.Mockito.mock(BrowserPush.class);
+        var reminders=new ClassReminders(db,access,gateway);
+        String url="https://fcm.googleapis.com/fcm/send/fixture";
+        assertFalse(BrowserPush.allowed("https://fcm.googleapis.com@example.org/fcm/send/fixture"));
+        assertFalse(BrowserPush.allowed("https://localhost/fcm/send/fixture"));
+        assertFalse(BrowserPush.allowed("https://fcm.googleapis.com:8443/fcm/send/fixture"));
+        org.mockito.Mockito.when(gateway.publicKey()).thenReturn("test");
+        org.mockito.Mockito.when(gateway.deliver(org.mockito.ArgumentMatchers.eq(url),org.mockito.ArgumentMatchers.anyInt())).thenReturn(201);
+        db.update("insert into student_session values (?,?,now()+interval '1 hour')",StudentAccess.hash("a"),"a@example.com");
+        long id=publish(2);
+        api.book("a",new PracticeController.Booking(id,null));
+        db.update("update practice set starts=now()+interval '10 minutes' where id=?",id);
+        reminders.remind();
+        assertTrue(reminders.subscribe("a",new ClassReminders.Device(url,false)).get("active"));
+        reminders.remind();reminders.remind();
+        verify(gateway).deliver(url,600);
+        reminders.disable("a");
+        assertEquals(0,reminders.config("a").get("total"));
+    }
+
+    @Test void pushRequestUsesVapidWithoutStudentData() throws Exception {
+        var generator=java.security.KeyPairGenerator.getInstance("EC");
+        generator.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+        var pair=generator.generateKeyPair();
+        byte[] pub=pair.getPublic().getEncoded();
+        var key=java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(java.util.Arrays.copyOfRange(pub,pub.length-65,pub.length));
+        var gateway=new BrowserPush(key,java.util.Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded()),"mailto:studio@example.org");
+        var request=gateway.request("https://web.push.apple.com/fixture-url",45);
+        assertTrue(request.headers().firstValue("Authorization").orElseThrow().endsWith(", k="+key));
+        assertEquals(0L,request.bodyPublisher().orElseThrow().contentLength());
+    }
+
     @Autowired StudentPractice routine;
     @Test @org.springframework.transaction.annotation.Transactional
     void dailyPracticeAndReviewsBelongToTheStudent(){
