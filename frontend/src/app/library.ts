@@ -35,7 +35,7 @@ export class Library {
   size(n:number){return n<1048576?Math.ceil(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';}
   ngOnInit(){void this.load();}
   async load(){
-    try{this.data.set(await api<Inventory>('GET','/api/admin/library?kind='+this.kind()));}
+    try{this.data.set(await api<Inventory>('GET','/api/admin/library/files?kind='+this.kind()));}
     catch{this.note.set('Unable to load your media. Try signing in again.');}
   }
   choose(name:string){

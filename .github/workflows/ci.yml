@@ -108,18 +108,8 @@ jobs:
           bash deploy/backup.sh "$project" "$RUNNER_TEMP/backups"
           snapshot=$(find "$RUNNER_TEMP/backups/$project" -mindepth 1 -type d -print -quit)
           (cd "$snapshot" && sha256sum -c SHA256SUMS && tar -xOzf media.tar.gz ./check.txt | grep -x fixture)
-          tar -tzf "$snapshot/uploads.tar.gz" | grep -E 'studio_.*[.]mp4 -U wellness restore_check
-          docker compose exec -T db pg_restore --exit-on-error -U wellness -d restore_check < "$snapshot/studio.dump"
-          docker compose exec -T db psql -U wellness -d restore_check -Atc "SELECT count(*) FROM reservation r JOIN practice p ON p.id=r.practice_id WHERE p.invited=r.email AND r.email='member@example.invalid' AND r.state='booked' AND p.title='Personal flow'" | grep -x 1
-      - if: failure()
-        run: docker compose logs
-
-          tar -tzf "$snapshot/uploads.tar.gz" | grep -E 'studio_.*[.]png -U wellness restore_check
-          docker compose exec -T db pg_restore --exit-on-error -U wellness -d restore_check < "$snapshot/studio.dump"
-          docker compose exec -T db psql -U wellness -d restore_check -Atc "SELECT count(*) FROM reservation r JOIN practice p ON p.id=r.practice_id WHERE p.invited=r.email AND r.email='member@example.invalid' AND r.state='booked' AND p.title='Personal flow'" | grep -x 1
-      - if: failure()
-        run: docker compose logs
-
+          tar -tzf "$snapshot/uploads.tar.gz" | grep -E 'studio_.*[.]mp4$'
+          tar -tzf "$snapshot/uploads.tar.gz" | grep -E 'studio_.*[.]png$'
           docker compose exec -T db createdb -U wellness restore_check
           docker compose exec -T db pg_restore --exit-on-error -U wellness -d restore_check < "$snapshot/studio.dump"
           docker compose exec -T db psql -U wellness -d restore_check -Atc "SELECT count(*) FROM reservation r JOIN practice p ON p.id=r.practice_id WHERE p.invited=r.email AND r.email='member@example.invalid' AND r.state='booked' AND p.title='Personal flow'" | grep -x 1

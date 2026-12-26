@@ -1,3 +1,6 @@
+import {Desk} from './desk';
+import {FormsModule} from '@angular/forms';
+interface Lead {id:number;stage:string;due:string|null;note:string;revision:number;actor?:string;pending?:boolean}
 import { Refund } from './refund';
 import {Settings} from './settings';
 import { Manage } from './manage';
@@ -10,7 +13,7 @@ import { BRAND } from './brand';
 
 @Component({
   selector: 'app-admin',
-  imports: [Settings, Refund, Manage, ReactiveFormsModule, RouterLink],
+  imports: [Desk, FormsModule, Settings, Refund, Manage, ReactiveFormsModule, RouterLink],
   templateUrl: './admin.html',
 })
 export class Admin {
@@ -22,7 +25,7 @@ export class Admin {
   protected readonly signedIn = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly tab = signal<'signups' | 'classes' | 'seats' | 'payments' | 'practice' | 'settings'>('signups');
+  protected readonly tab = signal<'signups' | 'classes' | 'seats' | 'payments' | 'practice' | 'settings' | 'desk'>('signups');
   protected readonly signUps = signal<SignUp[]>([]);
   protected readonly classes = signal<ClassSlot[]>([]);
   protected readonly seats = signal<Seats[]>([]);
@@ -55,10 +58,23 @@ export class Admin {
   }
   protected readonly collected = computed(()=>this.orders().reduce((sum,o)=>
     sum+(o.status==='pending'?0:o.amount-(o.refunded??0)),0)/100);
+  leads=signal(new Map<number,Lead>());
+  dueOnly=signal(false);
+  dueCount=computed(()=>Array.from(this.leads().values()).filter(l=>l.pending).length);
+  draft=signal<Lead|null>(null);
+  openLead(s:SignUp){
+    this.draft.set({...(this.leads().get(s.id)??{id:s.id,stage:s.status==='new'?'New':'Contacted',due:null,note:'',revision:0})});
+  }
+  async saveLead(lead:Lead){
+    if(await this.run(async()=>{
+      await api('PUT','/api/admin/leads/'+lead.id,{...lead,due:lead.due||null});
+      await this.load();
+    }))this.draft.set(null);
+  }
   protected readonly search = signal('');
   protected readonly shown = computed(() => {
     const q = this.search().trim().toLowerCase();
-    return this.signUps().filter((s) => `${s.name} ${s.phone} ${s.offer}`.toLowerCase().includes(q));
+    return this.signUps().filter((s) => (!this.dueOnly()||this.leads().get(s.id)?.pending) && `${s.name} ${s.phone} ${s.offer} ${s.email??""}`.toLowerCase().includes(q));
   });
   protected readonly fresh = computed(() => this.signUps().filter((s) => s.status === 'new').length);
   /** null = form closed, 0 = adding, otherwise the id being edited. */
@@ -93,6 +109,7 @@ export class Admin {
   protected signOut() {
     endSession();this.verify.set(false);this.login.controls.code.reset();
     this.signedIn.set(false);
+    this.leads.set(new Map());this.draft.set(null);this.dueOnly.set(false);this.search.set('');
     this.signUps.set([]);
     this.orders.set([]);
     this.orderSearch.set(''); this.orderFilter.set('all');
@@ -106,6 +123,10 @@ export class Admin {
       this.role()==='SALES'?[]:api<Seats[]>('GET', '/api/admin/batches'),
       this.role()!=='OWNER'?[]:api<Purchase[]>('GET', '/api/admin/orders'),
     ]);
+    if(this.live && this.role()!=='SCHEDULE'){
+      const leads=await api<Lead[]>('GET','/api/admin/leads');
+      this.leads.set(new Map(leads.map(l=>[l.id,l])));
+    }
     this.signUps.set(signUps);
     this.classes.set(classes);
     this.seats.set(seats);
@@ -122,7 +143,7 @@ export class Admin {
       const status = e instanceof ApiError ? e.status : 0;
       this.error.set(
         status === 401 ? 'Check your user name, password and verification code.'
-          : status === 429 ? 'Too many attempts. Please wait a minute.'
+          : status === 409 ? 'This record changed. Refresh and reopen it before saving.' : status === 429 ? 'Too many attempts. Please wait a minute.'
           : 'That did not work. Check your connection and try again.',
       );
       return false;

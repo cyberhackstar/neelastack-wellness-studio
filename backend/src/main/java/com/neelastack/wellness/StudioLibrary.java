@@ -24,7 +24,7 @@ class StudioLibrary {
         this.quota=Math.multiplyExact(mb,1048576L);
     }
     private long used(){return db.queryForObject("SELECT coalesce(sum(bytes),0) FROM studio_asset",Long.class);}
-    @GetMapping("/api/admin/library")
+    @GetMapping("/api/admin/library/files")
     Map<String,Object> list(@RequestParam String kind){
         return Map.of("used",used(),"quota",quota,"files",db.queryForList("""
           SELECT file_name,label,bytes,created FROM studio_asset WHERE kind=? ORDER BY created DESC

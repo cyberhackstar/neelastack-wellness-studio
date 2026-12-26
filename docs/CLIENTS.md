@@ -46,3 +46,17 @@ sudo systemctl start wellness-backup@wellness-lotus-production.service
 ```
 
 The job creates a database dump, media archive and checksum list under /var/backups/wellness/PROJECT. Do not change media during a snapshot. Check service logs, disk space and backup age. Configure encrypted offsite replication, retention and failure alerts separately. The job never deletes earlier snapshots. Use sha256sum -c SHA256SUMS, restore the dump with pg_restore --exit-on-error into an empty isolated database and extract media into a fresh folder. Keep outbound mail and payments disabled during recovery checks. Verify membership, playback and bookings before routing any traffic.
+
+## 5. Use the media library and themes
+
+Open Brand & website in the live admin. Pick AĀRA, Sandstone, Serenity, Botanical or Midnight. Adjust individual colours under Palette and check contrast on phone and desktop before publishing. Uploaded photos are immediately accessible to anyone with the URL, even before the settings are published. Upload only public material. The picker accepts JPEG, PNG and WebP, reduces the longest side to 2000 pixels and sends a JPEG or PNG. Image uploads are limited to 10 MiB after resizing.
+
+Use Live studio → Private video library for MP4 lessons up to 90 MiB. Use a web-compatible export such as H.264 video with AAC audio. The server checks container structure and does not transcode. For longer classes continue using the read-only media directory. Selecting an uploaded recording fills the lesson field. Choose the programme, give the recording a title and publish. Verify seeking and access with a student account. Students can favourite any accessible lesson. For private recordings the app saves the position about every 15 seconds and on pause or close. Viewing progress is separate from completion.
+
+The uploads volume is scoped to the Compose project. UPLOAD_QUOTA_MB defaults to 5120 MiB across photos and recordings. Leave additional room for temporary uploads, database dumps and backup archives. Library files remain stored after removing a lesson or changing a photo. There is no automatic deletion of originals. Restore uploads.tar.gz alongside the database and media archives into the corresponding empty uploads volume, readable and writable by UID 10001. Verify SHA256SUMS before restoring.
+
+## 6. Manage follow-ups
+
+Owners and sales staff can set a lead stage, follow-up date and internal note under Sign-ups. Follow-ups due uses the India calendar and includes overdue items. Joined and Closed clear the date. No messages are dispatched. Keep notes operational and avoid sensitive student information.
+
+The owner-only Today view shows scheduled classes, account lookup by email, expiring or inactive memberships, revenue by payment month, and the last 50 successful non-GET admin actions excluding session operations. The activity record captures route templates and account names without message bodies or credentials. It is an operational history, not a tamper-proof audit trail. Student lookup includes current entitlements and up to 100 reservations and 100 invoices. Missing attendance marks alone cannot establish inactivity.

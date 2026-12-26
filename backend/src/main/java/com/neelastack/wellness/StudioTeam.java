@@ -37,8 +37,8 @@ class StudioTeam {
         if(user.equals(owner))return true;
         String path=req.getRequestURI().substring(req.getContextPath().length());
         return auth.getAuthorities().stream().anyMatch(a->switch(a.getAuthority()){
-            case "ROLE_SALES" -> (req.getMethod().equals("GET") && path.equals("/api/admin/registrations")) ||
-                (req.getMethod().equals("PUT") && path.matches("/api/admin/registrations/[0-9]+"));
+            case "ROLE_SALES" -> (req.getMethod().equals("GET") && (path.equals("/api/admin/registrations") || path.equals("/api/admin/leads"))) ||
+                (req.getMethod().equals("PUT") && path.matches("/api/admin/(registrations|leads)/[0-9]+"));
             case "ROLE_SCHEDULE" -> path.matches("/api/admin/(classes|batches)(/[a-zA-Z0-9-]+)?");
             default -> false;
         });

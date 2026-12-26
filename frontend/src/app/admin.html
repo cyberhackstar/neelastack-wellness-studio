@@ -23,16 +23,19 @@
       @if(role()!=='SALES'){       <button [attr.aria-pressed]="tab() === 'seats'" (click)="tab.set('seats')">Seats</button> }
       @if(role()==='OWNER'){       <button [attr.aria-pressed]="tab() === 'payments'" (click)="tab.set('payments')">Payments</button>
       <button [attr.aria-pressed]="tab() === 'practice'" (click)="tab.set('practice')">Live studio</button>
-      @if(live){<button [attr.aria-pressed]="tab()==='settings'" (click)="tab.set('settings')">Brand & website</button>}
+      @if(live){<button [attr.aria-pressed]="tab()==='desk'" (click)="tab.set('desk')">Today</button>
+      <button [attr.aria-pressed]="tab()==='settings'" (click)="tab.set('settings')">Brand & website</button>}
       }
     </nav>
 
     @switch (tab()) {
+      @case ('desk'){<studio-desk />}
       @case ('settings'){<studio-settings />}
       @case ('practice') { <app-manage /> }
       @case ('signups') {
         <div class="tools">
-          <input type="search" aria-label="Search sign-ups" placeholder="Search name, phone or offer" (input)="search.set($any($event.target).value)" />
+          @if(live){<button class="link" [attr.aria-pressed]="dueOnly()" (click)="dueOnly.set(!dueOnly())">{{dueOnly()?'Show all':'Follow-ups due ('+dueCount()+')'}}</button>}
+          <input type="search" [value]="search()" aria-label="Search sign-ups" placeholder="Search name, phone or offer" (input)="search.set($any($event.target).value)" />
           <button class="btn small ghost" (click)="refresh()" [disabled]="busy()">Refresh</button>
           <button class="btn small ghost" (click)="exportCsv()">CSV</button>
         </div>
@@ -45,10 +48,31 @@
                 <p>{{ s.phone }} · {{ s.createdAt.slice(0, 10) }}</p>
               </div>
               <div class="row">
+                @if(live){<button class="link" (click)="openLead(s)">Follow up</button>}
                 <a class="link" [href]="whatsapp(s.phone)" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                <button class="link" (click)="mark(s)" [disabled]="busy()">{{ s.status === 'new' ? 'Mark contacted' : 'Mark new' }}</button>
+                @if(!leads().has(s.id)){<button class="link" (click)="mark(s)" [disabled]="busy()">{{ s.status === 'new' ? 'Mark contacted' : 'Mark new' }}</button>}
 @if(role()==='OWNER'){                 <button class="link" (click)="erase(s)" [disabled]="busy()">Delete</button> }
               </div>
+              @if(leads().get(s.id);as lead){
+                <p>{{lead.stage}} · {{lead.actor}} @if(lead.due){ · {{lead.pending?'Due now':'Next'}} {{lead.due}} }</p>
+                <p>{{lead.note}}</p>
+              }
+              @if(draft();as editLead){
+                @if(editLead.id===s.id){
+                  <form (ngSubmit)="saveLead(editLead)">
+                    <label>Lead stage<select name="stage" [(ngModel)]="editLead.stage">
+                      <option>New</option><option>Contacted</option><option>Trial booked</option><option>Joined</option><option>Closed</option>
+                    </select></label>
+                    @if(editLead.stage!=='Closed' && editLead.stage!=='Joined'){
+                      <label>Next follow-up in India<input type="date" name="due" [(ngModel)]="editLead.due"></label>
+                    }
+                    <label>Internal note<textarea rows="3" maxlength="800" name="note" [(ngModel)]="editLead.note"></textarea></label>
+                    <small>Visible to sales staff and the owner. Saving sends no messages.</small>
+                    <button class="btn" [disabled]="busy()">Save follow-up</button>
+                    <button class="link" type="button" (click)="draft.set(null)">Cancel</button>
+                  </form>
+                }
+              }
             </li>
           } @empty { <li>No sign-ups to show.</li> }
         </ul>
