@@ -31,6 +31,7 @@ const { mkdirSync } = require('node:fs');
     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     await page.screenshot({path:'screenshots/student.png',fullPage:true});
     await button('Reschedule').click();
+    assert.ok(await button('Class full').isDisabled());
     await button('Move here').click();
     await button('Reserve free').waitFor();
     await button('Cancel').click();

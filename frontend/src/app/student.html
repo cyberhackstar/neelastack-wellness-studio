@@ -47,7 +47,7 @@
           @if (local) { <small>Your time · {{ localTime(s.starts) }}</small> }
           <p>{{ s.available }} seats left · {{ s.waiting }} waiting</p></div>
         <button class="btn" [disabled]="busy() || (!!moving() && !s.available)" (click)="book(s)">
-          {{ moving() ? 'Move here' : s.available ? 'Reserve free' : 'Join waitlist' }}
+          {{ moving() ? (s.available ? 'Move here' : 'Class full') : s.available ? 'Reserve free' : 'Join waitlist' }}
         </button>
       </article>
     } @empty { <p>No other dates are available. <a class="link" routerLink="/" fragment="classes">See the weekly timetable</a></p> }
