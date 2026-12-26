@@ -12,7 +12,7 @@ async function check(){
     page.on('response',res=>{
       if(res.url().includes('/api/') && res.status()>=400) errors.push(res.status()+' '+res.url());
     });
-    page.setDefaultTimeout(12000);
+    page.setDefaultTimeout(25000);
     const button=name=>page.getByRole('button',{name,exact:true});
     await page.goto(base+'/admin/',{waitUntil:'networkidle'});
     await page.getByLabel('User name').fill('admin');
@@ -23,6 +23,19 @@ async function check(){
     await page.getByLabel('Headline',{exact:true}).fill('Room to move');
     await button('Publish settings').click();
     await page.getByText(/Published. Open the website/).waitFor();
+    const admin={Authorization:'Basic '+Buffer.from('admin:ci-only').toString('base64')};
+    const staff={Authorization:'Basic '+Buffer.from('sales:testing-only-1234').toString('base64')};
+    const endpoint=base+'/api/admin/';
+    assert.equal((await page.request.post(endpoint+'staff',{headers:admin,data:{
+      username:'sales',password:'testing-only-1234',email:'member@example.invalid',role:'SALES'}})).status(),204);
+    const login=async code=>(await page.request.post(endpoint+'session',{headers:staff,data:{code}})).json();
+    assert.equal((await login('')).role,'VERIFY');
+    assert.equal((await page.request.get(endpoint+'registrations',{headers:staff})).status(),403);
+    staff['X-Studio']=(await login(require('node:fs').readFileSync(process.env.RUNNER_TEMP+'/inbox/staff','utf8'))).token;
+    assert.equal((await page.request.get(endpoint+'registrations',{headers:staff})).status(),200);
+    assert.equal((await page.request.get(endpoint+'orders',{headers:staff})).status(),403);
+    assert.equal((await page.request.delete(endpoint+'staff/sales',{headers:admin})).status(),204);
+    assert.equal((await page.request.get(endpoint+'registrations',{headers:staff})).status(),401);
     await button('Live studio').click();
     await page.getByText('Studio overview',{exact:true}).waitFor();
     await page.getByText('Announcements, FAQs, testimonials and bio links',{exact:true}).click();

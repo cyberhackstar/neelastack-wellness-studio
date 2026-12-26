@@ -11,18 +11,20 @@
       @if (live) {
         <label>User name<input formControlName="user" autocomplete="username" /></label>
         <label>Password<input formControlName="password" type="password" autocomplete="current-password" /></label>
+        @if(verify()){<label>Administrator email code<input formControlName="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><p>Check your inbox. Leave blank to resend after a minute.</p>}
       }
       <button class="btn" type="submit" [disabled]="busy()">{{ live ? 'Sign in' : 'Open demo studio' }}</button>
     </form>
   } @else {
-    <p>{{ signUps().length }} sign-ups · {{ orders().length }} orders · ₹{{ collected().toLocaleString('en-IN') }} collected after recorded refunds, before fees</p>
+    @if(role()==='OWNER'){     <p>{{ signUps().length }} sign-ups · {{ orders().length }} orders · ₹{{ collected().toLocaleString('en-IN') }} collected after recorded refunds, before fees</p> }
     <nav class="days" aria-label="Studio sections">
-      <button [attr.aria-pressed]="tab() === 'signups'" (click)="tab.set('signups')">Sign-ups ({{ fresh() }} new)</button>
-      <button [attr.aria-pressed]="tab() === 'classes'" (click)="tab.set('classes')">Classes</button>
-      <button [attr.aria-pressed]="tab() === 'seats'" (click)="tab.set('seats')">Seats</button>
-      <button [attr.aria-pressed]="tab() === 'payments'" (click)="tab.set('payments')">Payments</button>
+      @if(role()!=='SCHEDULE'){       <button [attr.aria-pressed]="tab() === 'signups'" (click)="tab.set('signups')">Sign-ups ({{ fresh() }} new)</button> }
+      @if(role()!=='SALES'){       <button [attr.aria-pressed]="tab() === 'classes'" (click)="tab.set('classes')">Classes</button> }
+      @if(role()!=='SALES'){       <button [attr.aria-pressed]="tab() === 'seats'" (click)="tab.set('seats')">Seats</button> }
+      @if(role()==='OWNER'){       <button [attr.aria-pressed]="tab() === 'payments'" (click)="tab.set('payments')">Payments</button>
       <button [attr.aria-pressed]="tab() === 'practice'" (click)="tab.set('practice')">Live studio</button>
       @if(live){<button [attr.aria-pressed]="tab()==='settings'" (click)="tab.set('settings')">Brand & website</button>}
+      }
     </nav>
 
     @switch (tab()) {
@@ -45,7 +47,7 @@
               <div class="row">
                 <a class="link" [href]="whatsapp(s.phone)" target="_blank" rel="noopener noreferrer">WhatsApp</a>
                 <button class="link" (click)="mark(s)" [disabled]="busy()">{{ s.status === 'new' ? 'Mark contacted' : 'Mark new' }}</button>
-                <button class="link" (click)="erase(s)" [disabled]="busy()">Delete</button>
+@if(role()==='OWNER'){                 <button class="link" (click)="erase(s)" [disabled]="busy()">Delete</button> }
               </div>
             </li>
           } @empty { <li>No sign-ups to show.</li> }

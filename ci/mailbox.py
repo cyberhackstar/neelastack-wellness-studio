@@ -14,6 +14,11 @@ class Inbox:
         if envelope.mail_from != 'studio@example.invalid' or envelope.rcpt_tos != ['member@example.invalid']:
             return '550 Unexpected test address'
         msg = BytesParser(policy=policy.default).parsebytes(envelope.content)
+        if msg['Subject'] == 'Studio administrator verification':
+            match = re.search(r'administrator code is ([0-9]{6})\.', msg.get_content())
+            if not match:
+                return '550 Missing staff code'
+            Path('/out/staff').write_text(match[1])
         if msg['Subject'] == 'Your studio sign-in code':
             match = re.search(r'Your code is ([0-9]{6})\.', msg.get_content())
             if not match:

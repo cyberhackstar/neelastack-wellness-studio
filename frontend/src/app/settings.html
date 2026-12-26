@@ -26,4 +26,16 @@
 <button class="btn" [disabled]="busy()">Publish settings</button>
 <p role="status">{{note()}}</p>
 <a class="link" href="/" target="_blank" rel="noopener">View website ↗</a>
-</form></section>
+</form>
+<details><summary>Team access</summary>
+<p>Sales can view and mark leads. Scheduling manages the weekly timetable and batch capacity. Staff sign in using passwords and emailed codes.</p>
+@for(s of staff();track s.username){
+  <p>{{s.username}} · {{s.email}} · {{s.role}} <button class="link" (click)="team('DELETE','/'+s.username)">Remove access</button></p>
+}
+<form (ngSubmit)="team('POST')">
+<label>Staff username<input name="user" required pattern="[a-z][a-z0-9_\-]{2,39}" [(ngModel)]="user.username"></label>
+<label>Staff email<input type="email" name="email" required [(ngModel)]="user.email"></label>
+<label>Initial password · 14+ characters<input type="password" autocomplete="new-password" name="password" required minlength="14" [(ngModel)]="user.password"></label>
+<label>Permissions<select name="role" [(ngModel)]="user.role"><option value="SALES">Sales</option><option value="SCHEDULE">Scheduling</option></select></label>
+<button class="btn">Add team member</button></form></details>
+</section>

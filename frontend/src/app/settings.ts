@@ -6,6 +6,15 @@ import {api,ApiError} from './api';
 
 @Component({selector:'studio-settings',imports:[FormsModule],templateUrl:'./settings.html'})
 export class Settings {
+  staff=signal<{username:string;email:string;role:string}[]>([]);
+  user={username:'',email:'',role:'SALES',password:''};
+  async team(method='GET',name=''){
+    try{
+      if(method!=='GET') await api(method,'/api/admin/staff'+name,method==='POST'?this.user:undefined);
+      this.staff.set(await api('GET','/api/admin/staff'));
+      this.user.password='';
+    }catch{this.note.set('Could not update staff. Check username, password and email.');}
+  }
   fields:Record<string,string>={
     name:BRAND.name,fullName:BRAND.fullName,instructor:BRAND.instructor,tagline:BRAND.tagline,
     languages:BRAND.languages,headline:BRAND.headline,emphasis:BRAND.emphasis,
@@ -22,6 +31,7 @@ export class Settings {
     {name:'Policies',inputs:['privacy','terms','refunds','wellness'].map(k=>[k,k+' policy','textarea'])}
   ];
   constructor(){
+    void this.team();
     for(const p of PROGRAMMES){
       this.fields['price_'+p.slug]=String(p.price);
       this.fields['title_'+p.slug]=p.name;

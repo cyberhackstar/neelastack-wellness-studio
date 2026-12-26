@@ -103,7 +103,7 @@ class StudentAccess {
         db.update("DELETE FROM student_session WHERE digest=?",hash(key));
     }
 
-    private void send(String recipient,String subject,String body) {
+    void send(String recipient,String subject,String body) {
         SimpleMailMessage msg = new SimpleMailMessage();
         msg.setFrom(from);
         msg.setTo(recipient);

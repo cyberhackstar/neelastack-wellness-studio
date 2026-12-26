@@ -19,7 +19,16 @@ export class ApiError extends Error {
 }
 
 /** Admin login lives in memory only, so it is gone when the page is closed or reloaded. */
-let authorization = '';
+let authorization = '',token='';
+export async function authenticate(code:string){
+  const result=await api<{token?:string;role:string}>('POST','/api/admin/session',{code});
+  token=result.token||'';
+  return result.role;
+}
+export function endSession(){
+  if(token) void api('DELETE','/api/admin/session').catch(()=>{});
+  token='';setLogin('','');
+}
 export function setLogin(user: string, password: string) {
   const bytes = new TextEncoder().encode(`${user}:${password}`);
   authorization = user ? 'Basic ' + btoa(String.fromCharCode(...bytes)) : '';
@@ -30,6 +39,7 @@ export async function api<T = void>(method: string, path: string, body?: unknown
   const headers: Record<string, string> = {};
   if (body) headers['Content-Type'] = 'application/json';
   if (authorization && path.startsWith('/api/admin')) headers['Authorization'] = authorization;
+  if(token && path.startsWith('/api/admin')) headers['X-Studio']=token;
   const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new ApiError(res.status);
   return (res.status === 204 ? undefined : await res.json()) as T;

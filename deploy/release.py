@@ -20,6 +20,9 @@ def validate(config, stage):
     api = services["backend"]
     env = api["environment"]
     prod = stage == "production"
+    if prod:
+        require(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",env.get("ADMIN_EMAIL","") or ""),"Configure ADMIN_EMAIL for two-step login")
+    require(len(env["ADMIN_PASSWORD"].encode())<=72,"Admin password exceeds 72 bytes")
     for name in ("ADMIN_PASSWORD", "DB_PASSWORD"):
         require(len(env[name]) >= 20, name + " needs at least 20 characters")
     require(env["ADMIN_PASSWORD"] != env["DB_PASSWORD"], "Set different database and admin passwords")
@@ -54,6 +57,7 @@ def validate(config, stage):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--studio",default="",help="Unique client slug for a separate Compose project")
     parser.add_argument("stage",choices=["uat","production"])
     parser.add_argument("env_file",type=Path)
     parser.add_argument("--apply",action="store_true")
@@ -61,7 +65,9 @@ def main():
     path=args.env_file.resolve()
     require(path.is_file() and not path.stat().st_mode & 0o077,"Use an owner-only environment file")
     os.chdir(Path(__file__).resolve().parent.parent)
-    cmd=["docker","compose","-f","docker-compose.yml","-p","wellness-"+args.stage,"--env-file",str(path)]
+    require(not args.studio or re.fullmatch("[a-z][a-z0-9-]{1,36}",args.studio),"Invalid studio slug")
+    project="wellness-"+(args.studio+"-" if args.studio else "")+args.stage
+    cmd=["docker","compose","-f","docker-compose.yml","-p",project,"--env-file",str(path)]
     env={k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR")}
     config=json.loads(subprocess.check_output(cmd+["config","--format","json"],env=env))
     port=validate(config,args.stage)

@@ -19,14 +19,29 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Configuration
 public class SecurityConfig {
     @Bean
-    SecurityFilterChain api(HttpSecurity http) throws Exception {
+    org.springframework.security.core.userdetails.UserDetailsService accounts(
+            org.springframework.jdbc.core.JdbcTemplate db,@Value("${spring.security.user.name}") String owner,
+            @Value("${spring.security.user.password}") String password){
+        String encoded="{bcrypt}"+new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(11).encode(password);
+        return username->{
+            var builder=org.springframework.security.core.userdetails.User.withUsername(username);
+            if(owner.equals(username)) return builder.password(encoded).roles("OWNER").build();
+            return db.query("SELECT password_hash,role FROM studio_staff WHERE username=?",
+                (rs,n)->builder.password(rs.getString(1)).roles(rs.getString(2)).build(),username)
+                .stream().findFirst().orElseThrow(()->new org.springframework.security.core.userdetails.UsernameNotFoundException("Invalid login"));
+        };
+    }
+    @Bean
+    SecurityFilterChain api(HttpSecurity http, StudioTeam team) throws Exception {
         return http
                 // No cookies, no CORS, and no Basic challenge header (so browsers never cache the
                 // login): another website cannot act as the admin.
                 .csrf(c -> c.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/api/admin/**").authenticated()
+                        .requestMatchers("/api/admin/session").authenticated()
+                        .requestMatchers("/api/admin/**").access((supplier,ctx)->
+                            new org.springframework.security.authorization.AuthorizationDecision(team.allowed(supplier.get(),ctx.getRequest())))
                         .anyRequest().permitAll())
                 .httpBasic(b -> b.authenticationEntryPoint((req, res, e) -> res.setStatus(401)))
                 .build();

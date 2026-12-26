@@ -5,7 +5,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { environment } from '../environments/environment';
-import { ApiError, ClassSlot, Purchase, Seats, SignUp, api, csvCell, setLogin } from './api';
+import { ApiError, ClassSlot, Purchase, Seats, SignUp, api, csvCell, authenticate, endSession, setLogin } from './api';
 import { BRAND } from './brand';
 
 @Component({
@@ -64,7 +64,8 @@ export class Admin {
   /** null = form closed, 0 = adding, otherwise the id being edited. */
   protected readonly editing = signal<number | null>(null);
 
-  protected login = this.fb.group({ user: ['admin', Validators.required], password: ['', Validators.required] });
+  role=signal('OWNER'); verify=signal(false);
+  protected login = this.fb.group({ code:[''], user: ['admin', Validators.required], password: ['', Validators.required] });
   protected slot = this.fb.group({
     day: [1], time: ['07:00', Validators.required], name: ['', [Validators.required, Validators.maxLength(80)]],
     min: [45, [Validators.required, Validators.min(10), Validators.max(180)]], level: ['All levels', [Validators.required, Validators.maxLength(30)]],
@@ -75,13 +76,22 @@ export class Admin {
       if (this.login.invalid) return this.error.set('Enter your user name and password.');
       setLogin(this.login.value.user!, this.login.value.password!);
     }
+    if (this.live){
+      let result='';
+      if(!await this.run(async()=>{result=await authenticate(this.login.controls.code.value||'');})) return;
+      this.login.controls.code.reset();
+      this.verify.set(result==='VERIFY');
+      if(this.verify()) return;
+      this.role.set(result);
+      this.tab.set(result==='SCHEDULE'?'classes':'signups');
+    }
     if (await this.run(() => this.load())) {
       this.signedIn.set(true);
       this.login.controls.password.reset();
     }
   }
   protected signOut() {
-    setLogin('', '');
+    endSession();this.verify.set(false);this.login.controls.code.reset();
     this.signedIn.set(false);
     this.signUps.set([]);
     this.orders.set([]);
@@ -91,10 +101,10 @@ export class Admin {
 
   private async load() {
     const [signUps, classes, seats, orders] = await Promise.all([
-      api<SignUp[]>('GET', '/api/admin/registrations'),
+      this.role()==='SCHEDULE'?[]:api<SignUp[]>('GET', '/api/admin/registrations'),
       api<ClassSlot[]>('GET', '/api/classes'),
-      api<Seats[]>('GET', '/api/admin/batches'),
-      api<Purchase[]>('GET', '/api/admin/orders'),
+      this.role()==='SALES'?[]:api<Seats[]>('GET', '/api/admin/batches'),
+      this.role()!=='OWNER'?[]:api<Purchase[]>('GET', '/api/admin/orders'),
     ]);
     this.signUps.set(signUps);
     this.classes.set(classes);
@@ -111,7 +121,7 @@ export class Admin {
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       this.error.set(
-        status === 401 ? 'Wrong user name or password.'
+        status === 401 ? 'Check your user name, password and verification code.'
           : status === 429 ? 'Too many attempts. Please wait a minute.'
           : 'That did not work. Check your connection and try again.',
       );
