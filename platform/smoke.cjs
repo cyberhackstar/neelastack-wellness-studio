@@ -22,7 +22,7 @@ const base='http://127.0.0.1:4099';
  await field('Monthly fee in ₹').fill('2500');
  await field('Staff accounts').uncheck();
  await click('Save studio');
- await page.getByText('Active',{exact:true}).waitFor();
+ await page.locator('#rows').getByText('Active',{exact:true}).waitFor();
  await click('Record payment');
  await field('Amount received in ₹').fill('2500');
  await field('Unique receipt reference').fill('UT-01');
@@ -33,7 +33,7 @@ const base='http://127.0.0.1:4099';
  await field('Suspend new business and restrict admin changes').check();
  page.once('dialog',d=>d.accept());
  await click('Save studio');
- await page.getByText('Suspended',{exact:true}).waitFor();
+ await page.locator('#rows').getByText('Suspended',{exact:true}).waitFor();
  assert.equal(await page.locator('#metrics b').nth(3).innerText(),'₹0');
  await page.getByText('UT-01').waitFor();
  for(const width of [390,1366]){
