@@ -202,6 +202,20 @@ class PaymentTest {
     }
 
     @Test @org.springframework.transaction.annotation.Transactional
+    void bioPromotionUsesPublishedProductPrice(){
+        jdbc.update("UPDATE product SET price=169900 WHERE slug='move-with-ease'");
+        var growth=new StudioGrowth(jdbc);
+        var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        growth.offer(new StudioGrowth.Offer("SUN20",20,today,today));
+        growth.save(new StudioGrowth.Promotion("morning_flow","Sunrise","","move-with-ease","SUN20",today,today,true));
+        var card=growth.published().stream().filter(r->"morning_flow".equals(r.get("tag"))).findFirst().orElseThrow();
+        var quote=new PaymentController.Quote((String)card.get("destination"),(String)card.get("coupon"),1);
+        assertEquals(135920,ledger.quote(quote).get("amount"));
+        growth.remove("SUN20");
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,()->ledger.quote(quote));
+    }
+
+    @Test @org.springframework.transaction.annotation.Transactional
     void couponHonoursBothEndsOfIndiaWindow(){
         jdbc.update("""
           INSERT INTO studio_offer(code,percent,starts,ends)

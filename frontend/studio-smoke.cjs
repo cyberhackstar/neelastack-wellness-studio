@@ -141,12 +141,23 @@ async function check(){
     await page.goto(tagged);
     await page.getByText('Sunrise with Jaipur Studio',{exact:true}).waitFor();
     await page.locator('.bio-offer a').click();
+    await page.getByRole('button',{name:'Ask about this programme'}).waitFor();
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.getByRole('button',{name:/Buy for/}).count(),0);
+    assert.equal(new URL(page.url()).searchParams.get('coupon'),'SUN20');
+    // The disposable stack has no payment keys. PaymentTest exercises the real quote calculation.
+    await page.route('**/api/products',route=>route.fulfill({json:[{slug:'move-with-ease',name:'Move With Ease',price:169900}]}));
+    await page.route('**/api/payments/quote',route=>{
+      assert.deepEqual(route.request().postDataJSON(),{slug:'move-with-ease',coupon:'SUN20',units:1});
+      return route.fulfill({json:{amount:135920}});
+    });
+    await page.reload();
     await page.getByRole('button',{name:/Buy for/}).click();
     await page.getByText('Revised price ₹1359.20',{exact:true}).waitFor();
     assert.equal(await page.getByLabel('Discount code (optional)').inputValue(),'SUN20');
     const metrics=await (await page.request.get(base+'/api/admin/growth',{headers:admin})).json();
     assert.equal(metrics.campaigns.find(c=>c.source==='instagram' && c.campaign==='morning_flow').hits,1);
-    console.log('Published Instagram bio campaign, attribution and server quote passed');
+    console.log('Published Instagram bio campaign, attribution and simulated checkout passed');
     await page.goto(base+'/student-login/',{waitUntil:'networkidle'});
     await page.getByLabel('Email address',{exact:true}).fill('member@example.invalid');
     await button('Email my code').click();
