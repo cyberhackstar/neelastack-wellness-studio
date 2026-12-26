@@ -25,6 +25,8 @@ export class Admin {
   protected readonly classes = signal<ClassSlot[]>([]);
   protected readonly seats = signal<Seats[]>([]);
   protected readonly orders = signal<Purchase[]>([]);
+  protected readonly collected = computed(()=>this.orders().reduce((sum,o)=>
+    sum+(o.status==='pending'?0:o.amount-(o.refunded??0)),0)/100);
   protected readonly search = signal('');
   protected readonly shown = computed(() => {
     const q = this.search().trim().toLowerCase();

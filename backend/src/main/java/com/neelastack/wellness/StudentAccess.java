@@ -129,6 +129,16 @@ class StudentAccess {
               to_char(starts AT TIME ZONE 'Asia/Kolkata','DD Mon HH24:MI') || ' IST. Open your student space to join.'
             FROM due
             """);
+        db.update("""
+            WITH due AS (
+              UPDATE studio_pass SET reminded=true WHERE NOT reminded
+              AND until_date BETWEEN (now() AT TIME ZONE 'Asia/Kolkata')::date
+              AND (now() AT TIME ZONE 'Asia/Kolkata')::date+3 RETURNING email,plan,until_date
+            )
+            INSERT INTO studio_mail(email,subject,message)
+            SELECT email,'Membership ending soon',plan || ' ends on ' || until_date ||
+            ' IST. Contact your instructor if you want to renew.' FROM due
+            """);
         for (var row : db.queryForList("SELECT * FROM studio_mail WHERE attempts<5 AND retry_at<=now() ORDER BY id LIMIT 25")) {
             try {
                 send((String) row.get("email"),(String) row.get("subject"),(String) row.get("message"));

@@ -40,12 +40,31 @@ class PracticeTest {
     @Autowired JdbcTemplate db;
 
     @BeforeEach @AfterEach void clean() {
-        db.execute("TRUNCATE practice, reservation, student_session, studio_mail, login_code CASCADE");
+        db.execute("TRUNCATE studio_pass, lesson, practice, reservation, student_session, studio_mail, login_code CASCADE");
     }
 
     long publish(int hours) {
         api.publish(new PracticeController.Event("Flow",Instant.now().plusSeconds(hours*3600),45,1,"https://meet.google.com/abc-defg-hij"));
         return db.queryForObject("select max(id) from practice", Long.class);
+    }
+
+    @Test void memberAccessEndsOnExpiryOrRevocation() {
+        String email="member@example.com";
+        db.update("insert into student_session values (?,?,now()+interval '1 hour')",StudentAccess.hash("member"),email);
+        api.lesson(new PracticeController.Lesson("yoga-foundations","Basics","https://youtu.be/sample"));
+        api.lesson(new PracticeController.Lesson("mindful-reset","Breath","https://youtu.be/second"));
+        var pass = new PracticeController.Pass(email,"Essential",java.time.LocalDate.now().plusDays(4));
+        api.grant(pass);
+        assertTrue(api.dashboard("member").get("lessons").toString().contains("Basics"));
+        assertFalse(api.dashboard("member").get("lessons").toString().contains("Breath"));
+        long id=db.queryForObject("SELECT id FROM lesson WHERE title='Basics'",Long.class);
+        api.complete("member",id);
+        assertTrue(api.dashboard("member").get("lessons").toString().contains("done=true"));
+        db.update("update studio_pass set until_date=current_date-2");
+        assertEquals(List.of(),api.dashboard("member").get("lessons"));
+        api.grant(pass);
+        api.revoke(pass);
+        assertEquals(List.of(),api.dashboard("member").get("lessons"));
     }
 
     @Test void lifecycle() throws Exception {

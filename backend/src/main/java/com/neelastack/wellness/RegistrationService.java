@@ -10,7 +10,11 @@ public class RegistrationService {
     private final BatchRepository batches;
     private final RegistrationRepository registrations;
 
-    RegistrationService(BatchRepository batches, RegistrationRepository registrations) {
+    private final org.springframework.jdbc.core.JdbcTemplate db;
+
+    RegistrationService(BatchRepository batches, RegistrationRepository registrations,
+                        org.springframework.jdbc.core.JdbcTemplate db) {
+        this.db=db;
         this.batches = batches;
         this.registrations = registrations;
     }
@@ -36,5 +40,11 @@ public class RegistrationService {
         }
         String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
         registrations.save(new Registration(r.kind(), offer, batch, r.name().strip(), phone, email));
+        if (email!=null) {
+            db.update("INSERT INTO studio_mail(email,subject,message) VALUES (?,?,?)",email,
+                    challenge?"Challenge registration received":"Enquiry received",
+                    challenge?"Your challenge batch: "+batch+". Please check the studio schedule for times.":
+                            "Your enquiry has reached the studio. This is not a confirmed booking.");
+        }
     }
 }

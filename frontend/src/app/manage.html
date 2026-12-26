@@ -37,6 +37,24 @@
       </details>
     }
     @if(live){
+      <h2>Member passes</h2>
+      <p>Grant or replace access manually through the end of the selected day in India. Essential includes Yoga Foundations. Signature and Private include all published lessons. This does not take payment.</p>
+      <form (ngSubmit)="edit('pass',pass,'PUT')" ngNativeValidate>
+        <label>Student email<input name="member" type="email" [(ngModel)]="pass.email" required /></label>
+        <label>Plan<select name="plan" [(ngModel)]="pass.plan"><option>Essential</option><option>Signature</option><option>Private</option></select></label>
+        <label>Valid through<input name="expiry" type="date" [(ngModel)]="pass.expiry" required /></label>
+        <button class="btn" [disabled]="busy()">Save member pass</button>
+      </form>
+      @for(m of data.passes;track m.email){
+        <article>{{ m.email }} · {{ m.plan }} · {{ m.expiry }}
+          @if(revoke()===m.email){
+            <button class="link" (click)="edit('revoke',m);revoke.set('')">Confirm revoke</button>
+            <button class="link" (click)="revoke.set('')">Keep</button>
+          } @else {
+            <button class="link" (click)="revoke.set(m.email)">Revoke</button>
+          }
+        </article>
+      }
       <h2>Programme library</h2>
       <p>Students with a paid order can open these links. External video links can be shared.</p>
       <form (ngSubmit)="edit('lesson',lesson)" ngNativeValidate>

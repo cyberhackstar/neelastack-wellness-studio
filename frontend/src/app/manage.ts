@@ -12,6 +12,8 @@ export class Manage {
   state=signal<Roster|null>(null);
   message=signal(''); busy=signal(false);
   when=when; future=future;
+  pass={email:'',plan:'Essential',expiry:''};
+  revoke=signal('');
   event={title:'',starts:'',minutes:45,capacity:12,meeting:''};
   lesson={slug:'yoga-foundations',title:'',url:''};
   copy={...defaults};
@@ -21,7 +23,7 @@ export class Manage {
   }
   async load(){
     this.state.set(this.live ? await api<Roster>('GET','/api/admin/practice') :
-      {dates:await listDates(),lessons:[],roster:[],failed:0});
+      {passes:[],dates:await listDates(),lessons:[],roster:[],failed:0});
   }
   async run(work:()=>Promise<void>){
     if(this.busy()) return;

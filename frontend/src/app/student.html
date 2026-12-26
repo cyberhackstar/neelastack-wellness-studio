@@ -9,6 +9,7 @@
       <button class="link" (click)="reload()" [disabled]="busy()">Refresh</button>
       @if (live) { <button class="link" (click)="logout()" [disabled]="busy()">Sign out</button> }
     </div>
+    @if(me.pass?.plan){ <p>{{ me.pass?.plan }} membership · Active through {{ me.pass?.expiry }} IST · No automatic renewal</p> }
     <h2>Coming up</h2>
     @for (s of upcoming(); track s.id) {
       <article>

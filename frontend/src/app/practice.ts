@@ -8,11 +8,14 @@ export interface Session {
 }
 export interface Lesson { id:number; title:string; slug:string; url:string; name:string; done:boolean }
 export interface Copy { intro:string; bio:string; instagram:string; youtube:string; whatsapp:string }
+export interface Pass { email:string; plan:string; expiry:string }
 export interface Roster {
+  passes:Pass[];
   dates:Session[]; roster:{id:number;event:number;email:string;state:string}[];
   lessons:Lesson[]; failed:number;
 }
 export interface Dashboard {
+  pass?:Partial<Pass>;
   email:string; dates:Session[]; bookings:Session[]; lessons:Lesson[];
   orders:{order_id:string;name:string;amount:number;refunded?:number;status:string;created_at:string}[];
 }

@@ -45,7 +45,7 @@ class PracticeController {
 
     @GetMapping("/admin/practice")
     Map<String,Object> roster() {
-        return Map.of("dates",db.queryForList(LIST+",meeting FROM practice p ORDER BY starts DESC"),
+        return Map.of("passes",db.queryForList("SELECT email,plan,until_date::text AS expiry FROM studio_pass ORDER BY until_date"),"dates",db.queryForList(LIST+",meeting FROM practice p ORDER BY starts DESC"),
             "roster",db.queryForList("SELECT id,practice_id AS event,email,state FROM reservation WHERE state<>'cancelled' ORDER BY id"),
             "lessons",db.queryForList("SELECT * FROM lesson ORDER BY id"),
             "failed",db.queryForObject("SELECT count(*) FROM studio_mail WHERE attempts>=5",Integer.class));
@@ -54,7 +54,10 @@ class PracticeController {
     @GetMapping("/student/dashboard")
     Map<String,Object> dashboard(@RequestHeader("X-Student") String key) {
         String email = access.student(key);
-        return Map.of("email",email,"dates",dates(),"bookings",db.queryForList("""
+        return Map.of("pass",db.queryForList("""
+                SELECT plan,until_date::text AS expiry FROM studio_pass
+                WHERE email=? AND until_date>=(now() AT TIME ZONE 'Asia/Kolkata')::date
+                """,email).stream().findFirst().orElse(Map.of()),"email",email,"dates",dates(),"bookings",db.queryForList("""
             SELECT p.id,p.title,p.starts,p.minutes,r.state,p.cancelled,
               CASE WHEN r.state IN ('booked','attended') AND NOT p.cancelled
                 AND now() BETWEEN p.starts-interval '15 minutes' AND p.starts+p.minutes*interval '1 minute'
@@ -69,7 +72,7 @@ class PracticeController {
             "lessons",db.queryForList("""
                 SELECT l.*,p.name,c.lesson_id IS NOT NULL AS done FROM lesson l JOIN product p ON p.slug=l.slug
                 LEFT JOIN completion c ON c.lesson_id=l.id AND c.email=?
-                WHERE EXISTS (SELECT 1 FROM purchase_summary o WHERE o.slug=l.slug AND lower(o.email)=? AND o.display_status IN ('paid','partial'))
+                WHERE EXISTS (SELECT 1 FROM lesson_access o WHERE o.slug=l.slug AND o.email=?)
                 ORDER BY l.slug,l.id
                 """,email,email));
     }
@@ -173,9 +176,38 @@ class PracticeController {
         String email=access.student(key);
         db.update("""
             INSERT INTO completion(lesson_id,email) SELECT l.id,? FROM lesson l WHERE l.id=? AND EXISTS
-            (SELECT 1 FROM purchase_summary o WHERE lower(o.email)=? AND o.display_status IN ('paid','partial') AND o.slug=l.slug)
+            (SELECT 1 FROM lesson_access o WHERE o.email=? AND o.slug=l.slug)
             ON CONFLICT DO NOTHING
             """,email,id,email);
+    }
+
+    record Pass(@Email @NotBlank @Size(max=160) String email,
+                @NotNull @Pattern(regexp="Essential|Signature|Private") String plan,
+                @NotNull LocalDate expiry) {}
+
+    @PutMapping("/admin/pass")
+    @Transactional
+    @ResponseStatus(NO_CONTENT)
+    void grant(@Valid @RequestBody Pass pass) {
+        if(pass.expiry().isBefore(LocalDate.now(ZoneId.of("Asia/Kolkata"))))
+            throw new ResponseStatusException(BAD_REQUEST);
+        String email=pass.email().toLowerCase(Locale.ROOT);
+        db.update("""
+            INSERT INTO studio_pass(email,plan,until_date) VALUES (?,?,?)
+            ON CONFLICT(email) DO UPDATE SET plan=excluded.plan,until_date=excluded.until_date,reminded=false
+            """,email,pass.plan(),java.sql.Date.valueOf(pass.expiry()));
+        db.update("INSERT INTO studio_mail(email,subject,message) VALUES (?,?,?)",email,
+                "Your membership was updated",pass.plan()+" access through "+pass.expiry()+" IST. No automatic renewal.");
+    }
+
+    @PostMapping("/admin/revoke")
+    @Transactional
+    @ResponseStatus(NO_CONTENT)
+    void revoke(@Valid @RequestBody Pass pass) {
+        if(db.update("DELETE FROM studio_pass WHERE email=? AND plan=? AND until_date=?",
+                pass.email(),pass.plan(),java.sql.Date.valueOf(pass.expiry()))==0) throw new ResponseStatusException(CONFLICT);
+        db.update("INSERT INTO studio_mail(email,subject,message) VALUES (?,?,?)",pass.email(),
+                "Your membership has ended","Contact the studio if you have questions about access.");
     }
 
     record Copy(@NotBlank @Size(max=280) String intro,@NotBlank @Size(max=900) String bio,

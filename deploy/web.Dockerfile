@@ -3,6 +3,7 @@ WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
+ARG PUBLIC_SITE_URL
 RUN npm run build -- --configuration production,live
 
 FROM nginx:alpine

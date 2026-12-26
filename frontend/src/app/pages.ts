@@ -1,4 +1,5 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { content, defaults } from './practice';
+import { Component, afterNextRender, signal, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../environments/environment';
 import { BRAND, FAQS, PROGRAMMES, inr } from './brand';
@@ -84,12 +85,18 @@ export class ChallengePage {
       <a class="btn ghost" routerLink="/" fragment="programmes">Programmes</a>
       <a class="btn ghost" routerLink="/" fragment="classes">Live class schedule</a>
       <a class="btn ghost" routerLink="/programmes/personal-coaching">Private sessions</a>
+      <a class="btn ghost" routerLink="/student-login">My student space</a>
+      @if(copy().instagram){ <a class="link" [href]="copy().instagram" rel="noreferrer">Instagram</a> }
+      @if(copy().youtube){ <a class="link" [href]="copy().youtube" rel="noreferrer">YouTube</a> }
+      @if(copy().whatsapp){ <a class="link" [href]="'https://wa.me/'+copy().whatsapp" rel="noreferrer">WhatsApp</a> }
       <a class="btn ghost" routerLink="/">Visit my website</a>
       <p class="note">Demonstration page · AI-generated portrait</p>
     </section>
   `,
 })
 export class BioPage {
+  copy=signal(defaults);
+  constructor(){afterNextRender(()=>{void content().then(v=>this.copy.set(v)).catch(()=>{});});}
   protected readonly brand = BRAND;
 }
 
