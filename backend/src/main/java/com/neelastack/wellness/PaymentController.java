@@ -42,6 +42,8 @@ public class PaymentController {
     private final JdbcClient db;
     private final Razorpay razorpay;
     private final JsonMapper json;
+    @org.springframework.beans.factory.annotation.Value("${REFUNDS_ENABLED:false}")
+    private boolean refundsEnabled;
 
     PaymentController(JdbcClient db, Razorpay razorpay, JsonMapper json) {
         this.db = db;
@@ -63,6 +65,7 @@ public class PaymentController {
                 .query(Integer.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown_product"));
         String orderId = razorpay.createOrder(price);
+        if (!orderId.matches("order_[a-zA-Z0-9]{1,30}")) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
         db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone, email) VALUES (?, ?, ?, ?, ?, ?)")
                 .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""), email)
@@ -80,9 +83,7 @@ public class PaymentController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "bad_signature");
         }
         JsonNode payment = razorpay.payment(r.paymentId());
-        boolean captured = payment.path("status").asString("").equals("captured")
-                && payment.path("order_id").asString("").equals(r.orderId())
-                && payment.path("amount").asInt(0) == amount;
+        boolean captured = captured(payment,r.orderId(),r.paymentId(),amount);
         if (captured) {
             markPaid(r.orderId(), r.paymentId(), amount);
         }
@@ -98,34 +99,63 @@ public class PaymentController {
         }
         JsonNode event = json.readTree(body);
         String type = event.path("event").asString("");
-        if (type.equals("refund.processed")) {
-            JsonNode refund = event.path("payload").path("refund").path("entity");
-            String id=refund.path("id").asString("");
-            String payment=refund.path("payment_id").asString("");
-            int amount=refund.path("amount").asInt(0);
-            if (!id.matches("rfnd_[a-zA-Z0-9]{1,50}") || !payment.matches("pay_[a-zA-Z0-9]{1,30}") ||
-                    amount<=0 || !"processed".equals(refund.path("status").asString("")) ||
-                    !"INR".equals(refund.path("currency").asString(""))) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_refund");
-            }
+        if (List.of("refund.processed","refund.failed","refund.created").contains(type)) {
+            recordRefund(event.path("payload").path("refund").path("entity"));
+        }
+        if (type.equals("payment.captured") || type.equals("order.paid")) {
+            JsonNode p=event.path("payload").path("payment").path("entity");
+            String order=p.path("order_id").asString("");
+            String id=p.path("id").asString("");
+            int amount=p.path("amount").asInt(0);
+            if (!captured(p,order,id,amount)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            markPaid(order,id,amount);
+        }
+    }
+
+    static boolean captured(JsonNode p,String order,String id,int amount) {
+        return order.matches("order_[a-zA-Z0-9]{1,30}") && id.matches("pay_[a-zA-Z0-9]{1,30}")
+            && id.equals(p.path("id").asString("")) && order.equals(p.path("order_id").asString(""))
+            && "captured".equals(p.path("status").asString(""))
+            && "INR".equals(p.path("currency").asString(""))
+            && amount>0 && p.path("amount").asInt(0)==amount;
+    }
+
+    void recordRefund(JsonNode refund) {
+        String id=refund.path("id").asString("");
+        String payment=refund.path("payment_id").asString("");
+        String receipt=refund.path("receipt").asString("");
+        int amount=refund.path("amount").asInt(0);
+        String state=refund.path("status").asString("");
+        if (!id.matches("rfnd_[a-zA-Z0-9]{1,50}") || !payment.matches("pay_[a-zA-Z0-9]{1,30}") ||
+                amount<=0 || !List.of("processed","pending","failed").contains(state) ||
+                !"INR".equals(refund.path("currency").asString(""))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_refund");
+        }
+        // Settle before unlocking the next refund. A late pending event cannot undo settlement.
+        if (state.equals("processed")) {
             db.sql("INSERT INTO settled_refund(refund_id,payment_id,amount) VALUES (?,?,?) ON CONFLICT DO NOTHING")
                 .params(id,payment,amount).update();
         }
-        if (type.equals("payment.captured") || type.equals("order.paid")) {
-            JsonNode payment = event.path("payload").path("payment").path("entity");
-            // Safe to repeat: Razorpay retries, and only a pending order changes.
-            markPaid(payment.path("order_id").asString(""), payment.path("id").asString(""), payment.path("amount").asInt(0));
-        }
+        db.sql("""
+            UPDATE refund_request SET refund_id=?,state=?
+            WHERE payment_id=? AND amount=? AND (refund_id=? OR (refund_id IS NULL AND receipt=?))
+              AND (state IN ('unknown','pending') OR ?='processed')
+            """).params(id,state,payment,amount,id,receipt,state).update();
     }
 
     @GetMapping("/api/admin/orders")
     List<Map<String, Object>> orders() {
         return db.sql("""
-                SELECT order_id AS "orderId", payment_id AS "paymentId", slug, amount, refunded, name, phone, display_status AS status, created_at AS "createdAt"
-                FROM purchase_summary ORDER BY created_at DESC""").query().listOfRows();
+                SELECT p.order_id AS "orderId", p.payment_id AS "paymentId", p.slug, p.amount, p.refunded,
+                       p.name, p.phone, p.display_status AS status, p.created_at AS "createdAt",
+                       p.checked_at AS "checkedAt", p.check_failed AS "checkFailed", ? AS "canRefund",
+                       f.state AS "refundState", f.amount AS "requestAmount", f.receipt, f.refund_id AS "refundId"
+                FROM purchase_summary p LEFT JOIN LATERAL (
+                  SELECT * FROM refund_request WHERE order_id=p.order_id ORDER BY created_at DESC LIMIT 1
+                ) f ON true ORDER BY p.created_at DESC""").param(refundsEnabled && razorpay.enabled()).query().listOfRows();
     }
 
-    private void markPaid(String orderId, String paymentId, int amount) {
+    void markPaid(String orderId, String paymentId, int amount) {
         db.sql("""
                 WITH captured AS (
                     UPDATE payment_order SET status = 'paid', payment_id = ?, paid_at = now()

@@ -62,6 +62,22 @@ class Razorpay {
         return send(request("/v1/payments/" + paymentId));
     }
 
+    JsonNode paymentsFor(String orderId) {
+        return send(request("/v1/orders/" + orderId + "/payments"));
+    }
+
+    JsonNode refundsFor(String paymentId, int skip) {
+        return send(request("/v1/payments/" + paymentId + "/refunds?count=100&skip=" + skip));
+    }
+
+    JsonNode refund(String paymentId, int amount, String receipt) {
+        String body=json.writeValueAsString(Map.of("amount",amount,"receipt",receipt,"speed","normal"));
+        return send(request("/v1/payments/" + paymentId + "/refund")
+                .header("Content-Type","application/json")
+                .header("X-Refund-Idempotency",receipt)
+                .POST(HttpRequest.BodyPublishers.ofString(body)));
+    }
+
     boolean signedByCheckout(String orderId, String paymentId, String signature) {
         return matches(keySecret, (orderId + "|" + paymentId).getBytes(StandardCharsets.UTF_8), signature);
     }

@@ -25,7 +25,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-            "ADMIN_PASSWORD=test-only",
+            "ADMIN_PASSWORD=test-only", "REFUNDS_ENABLED=true",
             "app.rate-limit-per-minute=1000",
             "app.razorpay.key-id=rzp_test_fake",
             "app.razorpay.key-secret=fake-secret",
@@ -33,6 +33,18 @@ import org.springframework.test.context.DynamicPropertySource;
         })
 class PaymentTest {
     private static HttpServer fake;
+    @Autowired PaymentReview review;
+    private static volatile String refundList;
+    private static volatile boolean timeout;
+    private static final java.util.concurrent.atomic.AtomicInteger sent=new java.util.concurrent.atomic.AtomicInteger();
+    private static final String PAYMENT="""
+        {"id":"pay_TEST1","order_id":"order_TEST1","amount":79900,"currency":"INR","status":"captured"}
+        """;
+    private static String settled(String receipt) {
+        return """
+            {"id":"rfnd_TEST","payment_id":"pay_TEST1","currency":"INR","amount":10000,"status":"processed","receipt":"%s"}
+            """.formatted(receipt);
+    }
     private static volatile String paymentStatus = "captured";
 
     @DynamicPropertySource
@@ -40,9 +52,20 @@ class PaymentTest {
         fake = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         fake.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
-            String reply = path.equals("/v1/orders")
-                    ? "{\"id\":\"order_TEST1\"}"
-                    : "{\"status\":\"" + paymentStatus + "\",\"order_id\":\"order_TEST1\",\"amount\":79900}";
+            String reply=switch(path) {
+                case "/v1/orders" -> "{\"id\":\"order_TEST1\"}";
+                case "/v1/orders/order_TEST1/payments" -> "{\"items\":["+PAYMENT.replace("captured",paymentStatus)+"]}";
+                case "/v1/payments/pay_TEST1/refunds" -> "{\"items\":["+refundList+"]}";
+                case "/v1/payments/pay_TEST1/refund" -> {
+                    sent.incrementAndGet();
+                    String receipt=exchange.getRequestHeaders().getFirst("X-Refund-Idempotency");
+                    String body=new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);
+                    if(receipt==null || !body.contains(receipt) || !body.contains("10000")) yield "{}";
+                    refundList=settled(receipt);
+                    yield timeout ? "{}" : refundList;
+                }
+                default -> PAYMENT.replace("captured",paymentStatus);
+            };
             byte[] bytes = reply.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, bytes.length);
             exchange.getResponseBody().write(bytes);
@@ -62,7 +85,12 @@ class PaymentTest {
 
     @BeforeEach
     void reset() {
+        jdbc.update("DELETE FROM refund_request");
+        jdbc.update("DELETE FROM settled_refund");
         jdbc.update("DELETE FROM payment_order");
+        refundList="";
+        timeout=false;
+        sent.set(0);
         paymentStatus = "captured";
     }
 
@@ -113,7 +141,7 @@ class PaymentTest {
         jdbc.update("DELETE FROM settled_refund");
         order();
         String event = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":"
-                + "{\"id\":\"pay_TEST1\",\"order_id\":\"order_TEST1\",\"amount\":79900}}}}";
+                + "{\"id\":\"pay_TEST1\",\"order_id\":\"order_TEST1\",\"amount\":79900,\"currency\":\"INR\",\"status\":\"captured\"}}}}";
         assertEquals(400, post("/api/payments/webhook", event, "forged").statusCode());
         String cheap = event.replace("79900", "100");
         post("/api/payments/webhook", cheap, Razorpay.sign("fake-webhook-secret", cheap.getBytes(StandardCharsets.UTF_8)));
@@ -143,5 +171,42 @@ class PaymentTest {
         post(url,second,Razorpay.sign("fake-webhook-secret",second.getBytes(StandardCharsets.UTF_8)));
         assertEquals("refunded",jdbc.queryForObject(sql,String.class));
         jdbc.update("DELETE FROM settled_refund");
+    }
+
+    @Test void missedCaptureAndDuplicateRefund() throws Exception {
+        order();
+        paymentStatus="authorized";
+        review.refresh("order_TEST1");
+        assertEquals("pending",status());
+        paymentStatus="captured";
+        review.refresh("order_TEST1");
+        assertEquals("paid",status());
+        var request=new PaymentReview.Refund(10000,0,"Schedule change",java.util.UUID.randomUUID());
+        review.submit("order_TEST1",request);
+        assertEquals(10000,jdbc.queryForObject("SELECT refunded FROM purchase_summary",Integer.class));
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            ()->review.submit("order_TEST1",request));
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            ()->review.submit("order_TEST1",new PaymentReview.Refund(70000,10000,"Too much",java.util.UUID.randomUUID())));
+        assertEquals(1,sent.get());
+        assertEquals("processed",jdbc.queryForObject("SELECT state FROM refund_request",String.class));
+    }
+
+    @Test void uncertainSubmissionBlocksUntilProviderConfirms() throws Exception {
+        order();
+        timeout=true;
+        var request=new PaymentReview.Refund(10000,0,"Test",java.util.UUID.randomUUID());
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            ()->review.submit("order_TEST1",request));
+        assertEquals("unknown",jdbc.queryForObject("SELECT state FROM refund_request",String.class));
+        String saved=refundList;
+        refundList="";
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            ()->review.submit("order_TEST1",new PaymentReview.Refund(10000,0,"Retry",java.util.UUID.randomUUID())));
+        assertEquals(1,sent.get());
+        refundList=saved;
+        review.refresh("order_TEST1");
+        assertEquals("processed",jdbc.queryForObject("SELECT state FROM refund_request",String.class));
+        assertEquals(1,sent.get());
     }
 }
