@@ -60,8 +60,8 @@ class Razorpay {
 
     JsonNode plan(String id) { return send(request("/v1/plans/"+id)); }
 
-    JsonNode subscribe(String plan) {
-        String body=json.writeValueAsString(Map.of("plan_id",plan,"quantity",1,"total_count",12,
+    JsonNode subscribe(String plan,int count) {
+        String body=json.writeValueAsString(Map.of("plan_id",plan,"quantity",1,"total_count",count,
                 "customer_notify",true,"expire_by",java.time.Instant.now().plusSeconds(86400).getEpochSecond()));
         return send(request("/v1/subscriptions").header("Content-Type","application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)));

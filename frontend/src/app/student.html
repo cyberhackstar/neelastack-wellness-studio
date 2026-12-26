@@ -45,6 +45,7 @@
       <article [class.selected]="selected===s.id">
         <div>@if(s.personal){<small>Private invitation</small>}<h3>{{ s.title }}</h3><p>{{ when(s.starts) }} · {{ s.minutes }} min</p>
           @if (local) { <small>Your time · {{ localTime(s.starts) }}</small> }
+          @if(s.prepaid){<p>Uses one paid credit. <a class="link" routerLink="/programmes/personal-coaching">Buy coaching with your sign-in email</a></p>}
           <p>{{ s.available }} seats left · {{ s.waiting }} waiting</p></div>
         <button class="btn" [disabled]="busy() || (!!moving() && !s.available)" (click)="book(s)">
           {{ moving() ? (s.available ? 'Move here' : 'Class full') : s.available ? (s.personal ? 'Accept invitation' : 'Reserve free') : 'Join waitlist' }}
@@ -66,6 +67,20 @@
     } @empty { <p>Published lessons appear here after payment. <a class="link" routerLink="/" fragment="programmes">Explore programmes</a></p> }
     @for(course of certificates();track course.slug){
       <button class="link" (click)="print(course.name)">Print completion certificate · {{ course.name }}</button>
+    }
+    @if(me.referral; as ref){
+      <h2>Practise together</h2>
+      <p>{{ref.conversions}} referred buyers. Yoga Foundations unlocks while three distinct referred accounts have fully paid programme purchases.</p>
+      <label>Your referral link<input readonly [value]="referralUrl(ref.code)" (click)="$any($event.target).select()"></label>
+    }
+    @if(me.invoices?.length){<h2>Invoices</h2>}
+    @for(i of me.invoices;track i.id){
+      <article>{{i.item}} · {{money(i.amount)}} <button class="link" (click)="printInvoice(i.id)">Print invoice #{{i.id}}</button></article>
+      @if(invoice()===i.id){
+        <section class="certificate"><h2>{{i.issuer}}</h2><p>Invoice #{{i.id}} · {{when(i.issued)}}</p>
+        <p>{{me.email}} · {{i.item}}</p><p>Payment {{i.payment_id}} · {{money(i.amount)}}</p>
+        <p>Refunded {{money(i.refunded)}} · Net {{money(i.amount-i.refunded)}}</p><small>Payment record only · Not a GST tax invoice</small></section>
+      }
     }
     @if(printing()){
       <section class="certificate">
@@ -114,7 +129,7 @@
         <h2 id="membership">Monthly membership</h2>
         @for(c of billing.contracts;track c.id){
           <article>
-            <div>{{ c.plan }} · {{ money(c.amount) }}/month · {{ c.state }}
+            <div>{{ c.plan }} · {{ money(c.amount) }} every {{c.months}} month(s) · {{ c.state }}
               @if(c.checkout){ <p><a class="btn" [href]="c.checkout" target="_blank" rel="noreferrer">Authorise in Razorpay</a></p> }
             </div>
             @if(stop()){
@@ -124,11 +139,11 @@
           </article>
         } @empty {
           @if(!me.pass?.plan && billing.options.length){
-            <p>Choose a monthly plan. Review and approve the mandate in Razorpay. Access starts after a confirmed charge.</p>
-            <label><input type="checkbox" style="width:auto" [(ngModel)]="consent" /> I agree to monthly charges at the selected rate for up to 12 payments. I can stop future charges here.</label>
-            @for(option of billing.options;track option.plan){
-              <article>{{ option.plan }} · {{ money(option.amount) }}/month
-                <button class="btn" [disabled]="!consent || busy()" (click)="subscribe(option.plan,option.amount)">Choose {{ option.plan }}</button>
+            <p>Choose a billing cycle. Review and approve the mandate in Razorpay. Access starts after a confirmed charge.</p>
+            <label><input type="checkbox" style="width:auto" [(ngModel)]="consent" /> I agree to the selected recurring rate for up to 12 monthly, 4 quarterly or 2 annual charges. I can stop future charges here.</label>
+            @for(option of billing.options;track option.plan+option.months){
+              <article>{{ option.plan }} · {{ money(option.amount) }} every {{option.months}} month(s)
+                <button class="btn" [disabled]="!consent || busy()" (click)="subscribe(option.plan,option.amount,option.months)">Choose {{ option.plan }}</button>
               </article>
             }
           }

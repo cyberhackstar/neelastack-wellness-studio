@@ -32,6 +32,7 @@ public class PaymentController {
             @NotBlank @Size(max = 80) String name,
             @NotNull @Pattern(regexp = "\\+[1-9][0-9 ]{7,16}") String phone,
             @Email @Size(max = 160) String email,
+            String source,String campaign,String coupon,String referrer,Integer expected,
             @AssertTrue boolean consent) {}
 
     record VerifyRequest(
@@ -59,18 +60,32 @@ public class PaymentController {
         return razorpay.enabled() ? db.sql("SELECT slug, name, price FROM product ORDER BY slug").query().listOfRows() : List.of();
     }
 
+    record Quote(String slug,String coupon){}
+    @PostMapping("/api/payments/quote")
+    Map<String,Integer> quote(@RequestBody Quote q){
+        requireEnabled();
+        int price=db.sql("SELECT price FROM product WHERE slug=?").param(q.slug()).query(Integer.class).optional()
+            .orElseThrow(()->new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        if(q.coupon()!=null && !q.coupon().isBlank()){
+            int discount=db.sql("SELECT percent FROM studio_offer WHERE code=? AND ends>=(now() AT TIME ZONE 'Asia/Kolkata')::date")
+                .param(q.coupon()).query(Integer.class).optional().orElseThrow(()->new ResponseStatusException(HttpStatus.BAD_REQUEST));
+            price=(int)((long)price*(100-discount)/100);
+        }
+        return Map.of("amount",price);
+    }
+
     @PostMapping("/api/payments/order")
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Object> order(@Valid @RequestBody OrderRequest r) {
         requireEnabled();
-        int price = db.sql("SELECT price FROM product WHERE slug = ?").param(r.slug())
-                .query(Integer.class).optional()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown_product"));
+        int price=quote(new Quote(r.slug(),r.coupon())).get("amount");
+        if((r.expected()!=null && r.expected()!=price) || (r.coupon()!=null && !r.coupon().isBlank() && r.expected()==null))
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
         String orderId = razorpay.createOrder(price);
         if (!orderId.matches("order_[a-zA-Z0-9]{1,30}")) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
-        db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone, email) VALUES (?, ?, ?, ?, ?, ?)")
-                .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""), email)
+        db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone,email,source,campaign,coupon,label,referrer) VALUES (?,?,?,?,?,?,?,?,?,(SELECT name FROM product WHERE slug=?),(SELECT code FROM referral WHERE code=? AND email<>lower(?)))")
+                .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""),email,StudioGrowth.tag(r.source()),StudioGrowth.tag(r.campaign()),r.coupon(),r.slug(),r.referrer(),email)
                 .update();
         return Map.of("keyId", razorpay.keyId(), "orderId", orderId, "amount", price);
     }
@@ -167,7 +182,7 @@ public class PaymentController {
                     RETURNING email,order_id,slug,payment_id,amount
                 )
                 INSERT INTO studio_mail(email,subject,message)
-                SELECT email,'Payment recorded','Order ' || order_id || ' · ' || slug ||
+                SELECT email,'Payment recorded','Receipt ' || order_id || ' · ' || slug || ' · INR ' || (amount/100.0)::numeric(12,2) || ' · ' || payment_id ||
                   '. Sign in with this address to check purchase status and published lessons.'
                 FROM captured WHERE email IS NOT NULL AND
                   (SELECT coalesce(sum(amount),0) FROM settled_refund s WHERE s.payment_id=captured.payment_id)<captured.amount""")

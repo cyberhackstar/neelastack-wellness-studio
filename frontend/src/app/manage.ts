@@ -14,7 +14,7 @@ export class Manage {
   when=when; future=future;
   pass={email:'',plan:'Essential',expiry:''};
   revoke=signal('');
-  event={title:'',starts:'',minutes:45,capacity:12,meeting:'',invited:''};
+  event={title:'',starts:'',minutes:45,capacity:12,meeting:'',invited:'',prepaid:false};
   lesson={slug:'yoga-foundations',title:'',url:''};
   copy={...defaults};
   confirm=signal(0);
@@ -57,8 +57,8 @@ export class Manage {
   publish(){
     return this.run(async()=>{
       const starts=new Date(this.event.starts+':00+05:30').toISOString();
-      await api('POST','/api/admin/practice',{...this.event,starts});
-      this.event.starts=''; this.event.meeting=''; this.event.invited='';
+      await api('POST','/api/admin/practice',{...this.event,starts,prepaid:!!this.event.invited && this.event.prepaid});
+      this.event.starts=''; this.event.meeting=''; this.event.invited=''; this.event.prepaid=false;
       await this.load(); this.message.set('Class published.');
     });
   }

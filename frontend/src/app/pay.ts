@@ -38,9 +38,14 @@ function loadCheckout(): Promise<Checkout> {
             <label>Full name<input formControlName="name" autocomplete="name" /></label>
             <label>Mobile with country code<input formControlName="phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" /></label>
             <label>Email for student access<input formControlName="email" type="email" autocomplete="email" /></label>
+            @if(live){<label>Discount code (optional)<input formControlName="coupon" maxlength="20" (input)="quoted.set(null)"></label>
+              @if(form.controls.coupon.value.trim()){
+                <button type="button" class="link" (click)="apply()" [disabled]="busy()">Apply discount</button>
+                @if(quoted()!==null){<p>Revised price ₹{{(quoted()!/100).toFixed(2)}}</p>}
+              }}
             <label class="check"><input type="checkbox" formControlName="consent" /> I agree to be contacted about this purchase and accept the refund policy.</label>
             @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-            <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Please wait…' : live ? 'Pay ' + inr(p.price / 100) : 'Simulate payment' }}</button>
+            <button class="btn" type="submit" [disabled]="busy()">{{ busy() ? 'Please wait…' : live ? 'Pay ₹' + (((quoted() ?? p.price)/100).toFixed(2)) : 'Simulate payment' }}</button>
           </form>
         }
       </div>
@@ -60,6 +65,7 @@ export class Pay {
     name: ['', [Validators.required, Validators.pattern(/.*\S.*/)]],
     phone: ['', [Validators.required, Validators.pattern(/^\+[1-9][\d ]{7,16}$/)]],
     email: ['', [Validators.required, Validators.email]],
+    coupon:[''],
     consent: [false, Validators.requiredTrue],
   });
 
@@ -72,6 +78,15 @@ export class Pay {
     });
   }
 
+  quoted=signal<number|null>(null);
+  async apply(){
+    const coupon=this.form.controls.coupon.value.trim().toUpperCase();
+    this.busy.set(true);this.error.set('');this.quoted.set(null);
+    try{
+      const quote=await api<{amount:number}>('POST','/api/payments/quote',{slug:this.slug(),coupon});
+      if(this.form.controls.coupon.value.trim().toUpperCase()===coupon)this.quoted.set(quote.amount);
+    }catch{this.error.set('Code unavailable or expired.');}finally{this.busy.set(false);}
+  }
   protected async pay() {
     if (this.busy()) return;
     if (this.form.invalid) return this.error.set('Enter your name, mobile with country code (+91…), a valid email, and tick the box.');
@@ -79,7 +94,13 @@ export class Pay {
     this.error.set('');
     try {
       const details = this.form.getRawValue();
-      const order = await api<Order>('POST', '/api/payments/order', { ...details, slug: this.slug() });
+      const coupon=details.coupon.trim().toUpperCase();
+      if(coupon && !this.quoted()){
+        this.busy.set(false);return this.error.set('Apply the discount before paying.');
+      }
+      let attribution={};
+      try{attribution=JSON.parse(sessionStorage.getItem('campaign')||'{}');}catch{}
+      const order = await api<Order>('POST', '/api/payments/order', { ...attribution,...details,coupon,expected:this.quoted()??this.product()!.price, slug: this.slug() });
       if (!this.live) return this.state.set('paid');
       const Razorpay = await loadCheckout();
       new Razorpay({
@@ -95,7 +116,7 @@ export class Pay {
       }).open();
       return;
     } catch (e) {
-      this.error.set(e instanceof ApiError && e.status === 429 ? 'Too many attempts. Please wait a minute.' : 'Payment could not start. No money was taken. Please try again.');
+      this.error.set(e instanceof ApiError && e.status === 429 ? 'Too many attempts. Please wait a minute.' : 'Checkout could not start. Refresh and check the current price and discount.');
     }
     this.busy.set(false);
   }

@@ -21,7 +21,9 @@ class PracticeController {
 
     record Event(@NotBlank @Size(max=80) String title, @NotNull @Future Instant starts,
                  @Min(10) @Max(240) int minutes, @Min(1) @Max(500) int capacity,
-                 @NotNull @Size(max=500) @Pattern(regexp="https://(meet[.]google[.]com|([a-z0-9-]+[.])?zoom[.]us)/[^\\s]+") String meeting, @Email @Size(max=160) String invited) {}
+                 @NotNull @Size(max=500) @Pattern(regexp="https://(meet[.]google[.]com|([a-z0-9-]+[.])?zoom[.]us)/[^\\s]+") String meeting, @Email @Size(max=160) String invited,boolean prepaid) {
+        Event(String title,Instant starts,int minutes,int capacity,String meeting,String invited){this(title,starts,minutes,capacity,meeting,invited,false);}
+    }
     record Booking(long id, Long replace) {}
 
     @PostMapping("/admin/practice")
@@ -29,20 +31,21 @@ class PracticeController {
     @Transactional
     void publish(@Valid @RequestBody Event event) {
         String email=event.invited()==null || event.invited().isBlank()?null:event.invited().toLowerCase(Locale.ROOT);
+        if(event.prepaid() && email==null) throw new ResponseStatusException(BAD_REQUEST);
         db.execute("LOCK TABLE practice IN SHARE ROW EXCLUSIVE MODE");
         var start=java.sql.Timestamp.from(event.starts());
         if (db.queryForObject("""
             SELECT count(*) FROM practice WHERE NOT cancelled AND
             (starts,minutes*interval '1 minute') OVERLAPS (?::timestamptz,?*interval '1 minute')
             """,Integer.class,start,event.minutes())>0) throw new ResponseStatusException(CONFLICT);
-        db.update("INSERT INTO practice(title,starts,minutes,capacity,meeting,invited) VALUES (?,?,?,?,?,?)",
-            event.title().strip(),start,event.minutes(),email==null?event.capacity():1,event.meeting(),email);
+        db.update("INSERT INTO practice(title,starts,minutes,capacity,meeting,invited,prepaid) VALUES (?,?,?,?,?,?,?)",
+            event.title().strip(),start,event.minutes(),email==null?event.capacity():1,event.meeting(),email,event.prepaid());
         if(email!=null) db.update("INSERT INTO studio_mail(email,subject,message) VALUES (?,?,?)",email,
             "Private appointment invitation","Sign in to your student space to reserve your private time. This is an invitation, not a confirmed booking.");
     }
 
     private static final String LIST = """
-        SELECT p.id,p.title,p.starts,p.minutes,p.capacity,p.cancelled,p.invited IS NOT NULL AS personal,
+        SELECT p.id,p.title,p.starts,p.minutes,p.capacity,p.cancelled,p.prepaid,p.invited IS NOT NULL AS personal,
           p.capacity-(SELECT count(*) FROM reservation r WHERE r.practice_id=p.id AND r.state IN ('booked','attended')) AS available,
           (SELECT count(*) FROM reservation r WHERE r.practice_id=p.id AND r.state='waiting') AS waiting
         """;
@@ -63,12 +66,16 @@ class PracticeController {
     @GetMapping("/student/dashboard")
     Map<String,Object> dashboard(@RequestHeader("X-Student") String key) {
         String email = access.student(key);
-        return Map.of("reminders",whatsapp.preference(email),"billing",memberships.info(email),"pass",db.queryForList("""
+        db.update("INSERT INTO referral(email) VALUES(?) ON CONFLICT DO NOTHING",email);
+        return Map.of("referral",db.queryForMap("SELECT code,coalesce(conversions,0) conversions FROM referral LEFT JOIN referrals USING(email) WHERE email=?",email),
+            "invoices",db.queryForList("SELECT i.*,coalesce((SELECT sum(amount) FROM settled_refund r WHERE r.payment_id=i.payment_id),0) refunded FROM invoice i WHERE email=? ORDER BY id DESC",email),
+            "reminders",whatsapp.preference(email),"billing",memberships.info(email),"pass",db.queryForList("""
                 SELECT plan,expiry::text AS expiry FROM current_members WHERE email=? ORDER BY expiry DESC LIMIT 1
                 """,email).stream().findFirst().orElse(Map.of()),"email",email,"dates",db.queryForList(LIST+" FROM practice p WHERE (invited IS NULL OR invited=?) AND NOT cancelled AND starts>now() ORDER BY invited NULLS LAST,starts LIMIT 200",email),"bookings",db.queryForList("""
-            SELECT p.id,p.title,p.starts,p.minutes,r.state,p.cancelled,p.invited IS NOT NULL AS personal,
+            SELECT p.id,p.title,p.starts,p.minutes,r.state,p.cancelled,p.prepaid,p.invited IS NOT NULL AS personal,
               CASE WHEN r.state IN ('booked','attended') AND NOT p.cancelled
                 AND now() BETWEEN p.starts-interval '15 minutes' AND p.starts+p.minutes*interval '1 minute'
+                AND (NOT p.prepaid OR EXISTS(SELECT 1 FROM purchase_summary x WHERE x.order_id=r.credit AND x.display_status='paid'))
                 THEN p.meeting END AS meeting
             FROM reservation r JOIN practice p ON p.id=r.practice_id
             WHERE r.email=? AND r.state<>'cancelled' ORDER BY p.starts
@@ -115,13 +122,24 @@ class PracticeController {
             FROM practice WHERE id=? AND starts>clock_timestamp()
             """,Boolean.class,id,id));
         if (old!=id) {
-            if (db.queryForObject("SELECT count(DISTINCT (invited IS NULL)) FROM practice WHERE id IN (?,?)",Integer.class,old,id)>1)
+            if (db.queryForObject("SELECT count(DISTINCT (invited IS NULL,prepaid)) FROM practice WHERE id IN (?,?)",Integer.class,old,id)>1)
                 throw new ResponseStatusException(CONFLICT);
             if (full) throw new ResponseStatusException(CONFLICT);
             release(old,email);
         }
         String state=full?"waiting":"booked";
-        db.update("INSERT INTO reservation(practice_id,email,state) VALUES (?,?,?)",id,email,state);
+        String credit=null;
+        if(Boolean.TRUE.equals(db.queryForObject("SELECT prepaid FROM practice WHERE id=?",Boolean.class,id))){
+            if(full) throw new ResponseStatusException(CONFLICT);
+            credit=db.queryForList("""
+              SELECT o.order_id FROM payment_order o JOIN purchase_summary s USING(order_id)
+              WHERE lower(o.email)=? AND o.slug='personal-coaching' AND s.display_status='paid'
+                AND NOT EXISTS(SELECT 1 FROM reservation r WHERE r.credit=o.order_id AND r.state<>'cancelled')
+                AND NOT EXISTS(SELECT 1 FROM refund_request f WHERE f.order_id=o.order_id AND f.state IN ('pending','unknown'))
+              ORDER BY o.paid_at LIMIT 1 FOR UPDATE OF o
+              """,String.class,email).stream().findFirst().orElseThrow(()->new ResponseStatusException(PAYMENT_REQUIRED));
+        }
+        db.update("INSERT INTO reservation(practice_id,email,state,credit) VALUES (?,?,?,?)",id,email,state,credit);
         notice(id,email,full?"Added to waitlist":"Seat confirmed");
         return Map.of("state",state);
     }
@@ -157,6 +175,7 @@ class PracticeController {
             throw new ResponseStatusException(CONFLICT);
         db.queryForList("SELECT email FROM reservation WHERE practice_id=? AND state<>'cancelled'",String.class,id)
             .forEach(email -> notice(id,email,"Class cancelled by instructor"));
+        db.update("UPDATE reservation SET credit=NULL WHERE practice_id=?",id);
     }
 
     @PostMapping("/admin/attend/{id}")

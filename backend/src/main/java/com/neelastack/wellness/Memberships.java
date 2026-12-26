@@ -16,21 +16,34 @@ class Memberships {
     private final StudentAccess access;
     private final JdbcTemplate db;
     private final Map<String,String> plans;
+    private final org.springframework.core.env.Environment env;
     private final Map<String,Integer> prices=Map.of("Essential",99900,"Signature",199900,"Private",499900);
     Memberships(Razorpay provider,StudentAccess access,JdbcTemplate db,
         @Value("${PLAN_ESSENTIAL:}") String essential,@Value("${PLAN_SIGNATURE:}") String signature,
-        @Value("${PLAN_PRIVATE:}") String personal) {
+        @Value("${PLAN_PRIVATE:}") String personal,org.springframework.core.env.Environment env) {
+        this.env=env;
         this.provider=provider;
         this.access=access;
         this.db=db;
         plans=Map.of("Essential",essential,"Signature",signature,"Private",personal);
     }
 
+    private String planId(String name,int months){
+        if(months==1)return plans.getOrDefault(name,"");
+        return env.getProperty("PLAN_"+name.toUpperCase(Locale.ROOT)+(months==3?"_QUARTERLY":"_ANNUAL"),"");
+    }
+    private int rate(String name,int months){
+        long rupees=prices.get(name)/100;
+        return (int)((rupees*months*(months==3?92:months==12?83:100)+50)/100)*100;
+    }
     Map<String,Object> info(String email) {
-        var offerings=prices.entrySet().stream().filter(e->provider.enabled() && plans.get(e.getKey()).matches("plan_[A-Za-z0-9]+"))
-            .sorted(Map.Entry.comparingByValue()).map(e->Map.of("plan",e.getKey(),"amount",e.getValue())).toList();
+        List<Map<String,Object>> offerings=new ArrayList<>();
+        for(int months:List.of(1,3,12)) for(String name:List.of("Essential","Signature","Private")){
+            if(provider.enabled() && planId(name,months).matches("plan_[A-Za-z0-9]+"))
+                offerings.add(Map.of("plan",name,"amount",rate(name,months),"months",months));
+        }
         return Map.of("options",offerings,"contracts",db.queryForList("""
-            SELECT id,plan,state,ending,amount,CASE WHEN state='created' THEN checkout END AS checkout
+            SELECT id,plan,months,state,ending,amount,CASE WHEN state='created' THEN checkout END AS checkout
             FROM recurring WHERE email=? AND state NOT IN ('completed','expired','cancelled')
             """,email),"charges",db.queryForList("""
             SELECT r.payment_id,c.plan,r.amount,r.paid_until, r.recorded,
@@ -39,32 +52,38 @@ class Memberships {
             """,email));
     }
 
-    record Choice(String plan, int amount,boolean consent) {}
+    record Choice(String plan, int amount,boolean consent,Integer months) {
+        Choice(String plan,int amount,boolean consent){this(plan,amount,consent,1);}
+    }
     @PostMapping
     @ResponseStatus(NO_CONTENT)
     @Transactional
     void begin(@RequestHeader("X-Student") String key,@RequestBody Choice choice) {
         String email=access.student(key);
-        if(choice.plan()==null || !choice.consent() || !provider.enabled() ||
-                !plans.getOrDefault(choice.plan(),"").matches("plan_[a-zA-Z0-9]+") ||
-                prices.get(choice.plan())!=choice.amount()) throw new ResponseStatusException(BAD_REQUEST);
+        int months=choice.months()==null?1:choice.months();
+        if(!List.of(1,3,12).contains(months) || choice.plan()==null || !prices.containsKey(choice.plan()) || !choice.consent() || !provider.enabled() ||
+                !planId(choice.plan(),months).matches("plan_[a-zA-Z0-9]+") ||
+                rate(choice.plan(),months)!=choice.amount()) throw new ResponseStatusException(BAD_REQUEST);
         db.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))",email);
         if(db.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM recurring WHERE email=? AND state NOT IN ('completed','expired','cancelled'))
                 OR EXISTS(SELECT 1 FROM current_members WHERE email=?)
             """,Boolean.class,email,email)) throw new ResponseStatusException(CONFLICT);
-        String plan=plans.get(choice.plan());
+        String plan=planId(choice.plan(),months);
         JsonNode details=provider.plan(plan);
-        if(!"monthly".equals(details.path("period").asString("")) || details.path("interval").asInt(0)!=1 ||
+        String period=details.path("period").asString("");
+        int interval=details.path("interval").asInt(0);
+        if(!((period.equals("monthly") && interval==months) || (period.equals("quarterly") && months==3 && interval==1)
+           || (period.equals("yearly") && months==12 && interval==1)) ||
            !"INR".equals(details.path("item").path("currency").asString("")) ||
            details.path("item").path("amount").asInt(0)!=choice.amount()) throw new ResponseStatusException(CONFLICT);
-        JsonNode result=provider.subscribe(plan);
+        JsonNode result=provider.subscribe(plan,Math.max(2,12/months));
         String id=result.path("id").asString("");
         String url=result.path("short_url").asString("");
         if(!id.matches("sub_[a-zA-Z0-9]{1,50}") || !plan.equals(result.path("plan_id").asString("")) ||
            !url.matches("https://(rzp[.]io|rzp[.]to|razorpay[.]com)/[A-Za-z0-9/_-]+")) throw new ResponseStatusException(BAD_GATEWAY);
-        db.update("INSERT INTO recurring(id,email,plan,provider_plan,amount,checkout) VALUES (?,?,?,?,?,?)",
-            id,email,choice.plan(),plan,choice.amount(),url);
+        db.update("INSERT INTO recurring(id,email,plan,provider_plan,amount,checkout,months) VALUES (?,?,?,?,?,?,?)",
+            id,email,choice.plan(),plan,choice.amount(),url,months);
     }
 
     @PostMapping("/{id}/cancel")

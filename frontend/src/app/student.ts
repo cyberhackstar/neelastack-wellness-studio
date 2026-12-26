@@ -41,15 +41,21 @@ export class Student {
       return group.every(l=>l.done)?[group[0]]:[];
     });
   });
+  invoice=signal(0);
+  referralUrl(code:string){return location.origin+'/?ref='+code;}
+  printInvoice(id:number){
+    this.receipt.set('');this.printing.set('');this.invoice.set(id);
+    setTimeout(()=>window.print(),100);
+  }
   receipt=signal('');
   receiptOrder=computed(()=>this.data()?.orders.find(o=>o.order_id===this.receipt() && o.status!=='pending'));
-  printReceipt(order:string){
+  printReceipt(order:string){this.invoice.set(0);
     this.printing.set('');
     this.receipt.set(order);
     setTimeout(()=>window.print(),100);
   }
   printing=signal('');
-  print(title:string){
+  print(title:string){this.invoice.set(0);
     this.receipt.set('');
     this.printing.set(title);
     setTimeout(()=>window.print(),100);
@@ -76,7 +82,7 @@ export class Student {
     }
     this.note.set(status===401?'Code expired or incorrect. Try again or request a new code.':
       status===429?'Please wait a minute before trying again.':
-      status===409?'Time conflict or availability changed. Refresh and choose another time.':
+      status===402?'Purchase personal coaching with this email, then return to accept the invitation.':status===409?'Time conflict or availability changed. Refresh and choose another time.':
       status===503?'Email sign-in is unavailable. Please contact the studio.':
       'Could not complete this request. Check your connection and refresh.');
   }
@@ -96,10 +102,10 @@ export class Student {
   }
   consent=false;
   stop=signal(false);
-  subscribe(plan:string,amount:number){
+  subscribe(plan:string,amount:number,months:number){
     if(!this.consent) return;
     return this.run(async()=>{
-      await student('membership',this.key,{plan,amount,consent:true});
+      await student('membership',this.key,{plan,amount,months,consent:true});
       this.consent=false;
       await this.refresh();
     });

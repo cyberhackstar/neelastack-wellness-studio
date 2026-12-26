@@ -3,7 +3,7 @@ import { ApiError, api } from './api';
 import { CLASSES } from './brand';
 
 export interface Session {
-  personal?:boolean; invited?:string;
+  prepaid?:boolean; personal?:boolean; invited?:string;
   id:number; title:string; starts:string; minutes:number; capacity:number; available:number;
   waiting:number; cancelled:boolean; meeting?:string; state?:string;
 }
@@ -16,10 +16,12 @@ export interface Roster {
   lessons:Lesson[]; failed:number;
 }
 export interface Dashboard {
+  invoices?:{id:number;issuer:string;item:string;payment_id:string;amount:number;refunded:number;issued:string}[];
+  referral?:{code:string;conversions:number};
   reminders?:{enabled:boolean;choice:{phone?:string;confirmed?:boolean}};
   billing?:{
-    options:{plan:string;amount:number}[];
-    contracts:{id:string;plan:string;amount:number;state:string;checkout?:string}[];
+    options:{plan:string;amount:number;months:number}[];
+    contracts:{id:string;plan:string;months:number;amount:number;state:string;checkout?:string}[];
     charges:{payment_id:string;plan:string;amount:number;refunded:number;paid_until:string;recorded:string}[];
   };
   pass?:Partial<Pass>;

@@ -6,6 +6,14 @@ import {api,ApiError} from './api';
 
 @Component({selector:'studio-settings',imports:[FormsModule],templateUrl:'./settings.html'})
 export class Settings {
+  offer={code:'',percent:10,ends:''};
+  stats=signal<{offers:{code:string;percent:number;ends:string}[];campaigns:{source:string;campaign:string;hits:number;orders:number;paid:number;net:number}[]}|null>(null);
+  async growth(method='GET',code=''){
+    try{
+      if(method!=='GET') await api(method,'/api/admin/offer'+code,method==='POST'?this.offer:undefined);
+      this.stats.set(await api('GET','/api/admin/growth'));
+    }catch{this.note.set('Check the discount code, percentage and date.');}
+  }
   staff=signal<{username:string;email:string;role:string}[]>([]);
   user={username:'',email:'',role:'SALES',password:''};
   async team(method='GET',name=''){
@@ -31,7 +39,7 @@ export class Settings {
     {name:'Policies',inputs:['privacy','terms','refunds','wellness'].map(k=>[k,k+' policy','textarea'])}
   ];
   constructor(){
-    void this.team();
+    void this.team();void this.growth();
     for(const p of PROGRAMMES){
       this.fields['price_'+p.slug]=String(p.price);
       this.fields['title_'+p.slug]=p.name;

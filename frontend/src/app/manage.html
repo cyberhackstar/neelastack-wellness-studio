@@ -50,6 +50,7 @@
         <label>Date and time in India<input name="starts" type="datetime-local" [(ngModel)]="event.starts" required /></label>
         <label>Minutes<input type="number" name="minutes" min="10" max="240" [(ngModel)]="event.minutes" required /></label>
         <label>Private invitation email (leave empty for public)<input type="email" [(ngModel)]="event.invited" name="invited" /></label>
+        @if(event.invited){<label><input style="width:auto" type="checkbox" name="prepaid" [(ngModel)]="event.prepaid"> Require one paid personal coaching credit</label>}
         <label>Capacity<input type="number" name="capacity" [disabled]="!!event.invited" min="1" max="500" [(ngModel)]="event.capacity" required /></label>
         <label>Private Google Meet or Zoom URL<input type="url" name="meeting" [(ngModel)]="event.meeting" required /></label>
         <button class="btn" [disabled]="busy()">{{ event.invited ? 'Invite one student' : 'Publish free class' }}</button>

@@ -30,7 +30,7 @@ def validate(config, stage):
             "Configure SMTP for student login")
     for key in ("REFUNDS_ENABLED","RECONCILE_ENABLED","WA_ENABLED"):
         require(env.get(key) in ("true","false",None,""), "Invalid switch " + key)
-    plans = [env[key] for key in ("PLAN_ESSENTIAL","PLAN_SIGNATURE","PLAN_PRIVATE") if env.get(key)]
+    plans = [env[key] for key in env if key.startswith("PLAN_") and env.get(key)]
     require(all(re.fullmatch(r"plan_[A-Za-z0-9]+", p) for p in plans) and len(set(plans)) == len(plans),
             "Use unique Razorpay plan IDs")
     if plans or any(env.get(k) for k in ("RAZORPAY_KEY_ID","RAZORPAY_KEY_SECRET","RAZORPAY_WEBHOOK_SECRET")) or any(
