@@ -1,3 +1,4 @@
+import {licence} from './identity';
 import {hindi,night,preferences,tr} from './preferences';
 import { afterNextRender, Component, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -10,6 +11,7 @@ import { Registration, Sheet } from './ui';
   templateUrl: './app.html',
 })
 export class App {
+  licence=licence;
   protected readonly brand = BRAND;
   protected readonly programmes = PROGRAMMES;
   protected readonly reg = inject(Registration);

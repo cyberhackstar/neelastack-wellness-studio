@@ -1,0 +1,32 @@
+*{box-sizing:border-box}
+:root{font:15px/1.5 system-ui;color:#203932;background:#f7f7f1}
+body{margin:0}
+header,main{max-width:1140px;margin:auto;padding:24px}
+header,.line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid #dce2dc}
+header strong{letter-spacing:-.7px;font-size:22px}
+header span,p,small{color:#536760}
+header button,.line>:first-child{margin-right:auto}header button{margin-left:auto;margin-right:0}
+h1,h2{font:normal clamp(34px,5vw,56px)/1.1 Georgia;margin:12px 0}
+h2{font-size:30px}button,input,select{font:inherit;color:inherit;border:1px solid #cbd7ce;border-radius:10px;padding:10px 14px;background:white;min-width:0;max-width:100%}
+button{cursor:pointer;background:#234d41;color:white;border:none;padding:11px 18px}
+button:hover{background:#356452}
+button:disabled{opacity:.5}
+.close,#refresh,#logout,article button{background:#e5eee7;color:#214635}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:24px 0}
+#metrics div{padding:18px;border-radius:14px;background:#e7eee3;font-size:14px}
+#metrics div:nth-child(4){background:#234d41;color:white}
+b,small,strong{display:block}b{font-size:1.15rem}#metrics b{font-size:1.75rem;margin-top:10px}
+section{margin:16px 0 36px}
+article{display:grid;grid-template-columns:2fr 1.4fr 1fr auto;align-items:center;gap:15px;padding:18px 0;border-top:1px solid #dce2dc;overflow-wrap:anywhere}
+article span{justify-self:start}.Active{color:#216641}.Expired,.Suspended,.error{color:#a74125}
+dialog,#login{border:none;background:white;color:inherit;border-radius:18px;width:min(590px,94vw);padding:24px}
+dialog::backdrop{background:#152e2866}
+#login{max-width:440px;margin:10vh auto}#login h1{font-size:36px}
+.pair,fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+fieldset{border:1px solid #d7e0d9;margin:12px 0;border-radius:12px}
+label{display:block;font-size:14px;margin:8px 0}
+input:not([type=checkbox]),label select{display:block;width:100%;margin-top:5px}
+input[type=checkbox]{accent-color:#214635}input[type=color]{height:44px;padding:3px}
+#search{width:min(390px,100%)}[hidden]{display:none!important}
+@media(max-width:650px){article,#metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#metrics div{padding:12px}#metrics b{font-size:1.35rem}header,main,dialog{padding:16px}header span{display:none}.pair,fieldset{grid-template-columns:1fr}button{padding:11px 12px}.line{gap:8px}}

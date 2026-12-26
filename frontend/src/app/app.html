@@ -18,6 +18,7 @@
     </div>
   </header>
 }
+@if(!licence.active){<aside class="notice" role="status">{{tr('New enrolments are paused. Existing students can still sign in.','नए नामांकन रुके हैं। मौजूदा विद्यार्थी लॉगिन कर सकते हैं।')}} <a routerLink="/student-login">{{tr('Student Login','विद्यार्थी लॉगिन')}}</a></aside>}
 <main id="main" #main tabindex="-1"><router-outlet /></main>
 @if (!bare()) {
   <footer>

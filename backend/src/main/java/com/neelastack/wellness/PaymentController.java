@@ -40,6 +40,7 @@ public class PaymentController {
             @NotBlank @Pattern(regexp = "pay_[A-Za-z0-9]{1,30}") String paymentId,
             @NotBlank String signature) {}
 
+    @org.springframework.beans.factory.annotation.Autowired private StudioLicence licence;
     private final JdbcClient db;
     private final Razorpay razorpay;
     private final JsonMapper json;
@@ -97,7 +98,7 @@ public class PaymentController {
         if (!orderId.matches("order_[a-zA-Z0-9]{1,30}")) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
         db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone,email,source,campaign,coupon,units,label,referrer,followup_at) VALUES (?,?,?,?,?,?,?,?,?,?,(SELECT name || ? FROM product WHERE slug=?),(SELECT code FROM referral WHERE code=? AND email<>lower(?) AND EXISTS(SELECT 1 FROM studio_profile WHERE settings->>'rewards'='yes')),CASE WHEN ? AND (SELECT recovery FROM studio_automation) THEN now()+interval '2 hours' END)")
-                .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""),email,StudioGrowth.tag(r.source()),StudioGrowth.tag(r.campaign()),r.coupon(),units,units==1?"":" × "+units,r.slug(),r.referrer(),email,email!=null && Boolean.TRUE.equals(r.followup()))
+                .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""),email,StudioGrowth.tag(r.source()),StudioGrowth.tag(r.campaign()),r.coupon(),units,units==1?"":" × "+units,r.slug(),r.referrer(),email,email!=null && Boolean.TRUE.equals(r.followup()) && licence.enabled("automation"))
                 .update();
         return Map.of("keyId", razorpay.keyId(), "orderId", orderId, "amount", price);
     }

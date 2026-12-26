@@ -1,7 +1,7 @@
 import {Library} from './library';
 import {Component,signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {identity,Profile} from './identity';
+import {identity,Profile,licence} from './identity';
 import {BRAND,PROGRAMMES,PLANS} from './brand';
 import {api,ApiError} from './api';
 
@@ -11,6 +11,7 @@ interface Promotion {
 }
 @Component({selector:'studio-settings',imports:[Library,FormsModule],templateUrl:'./settings.html'})
 export class Settings {
+  enabled=licence.modules;
   delivery=signal<{ready:boolean;options:{challenge:boolean;recovery:boolean;interest:boolean};stats:{due:number;sent:number;uncertain:number}}|null>(null);
   deliveryNote=signal('');
   async deliverySettings(save=false){
@@ -99,7 +100,9 @@ export class Settings {
     {name:'Policies',inputs:['privacy','terms','refunds','wellness'].map(k=>[k,k+' policy','textarea'])}
   ];
   constructor(){
-    void this.deliverySettings();void this.team();void this.growth();
+    if(this.enabled.has('automation'))void this.deliverySettings();
+    if(this.enabled.has('team'))void this.team();
+    void this.growth();
     for(const p of PLANS){
       this.fields['monthly_'+p.name]??=String(p.monthly);
       this.fields['features_'+p.name]??=p.items.join('\n');

@@ -2,10 +2,14 @@ import { BRAND, PROGRAMMES, NEEDS, PLANS } from './brand';
 import { environment } from '../environments/environment';
 export interface Profile {revision:number;fields:Record<string,string>}
 export const identity:Profile={revision:0,fields:{}};
+export const licence={active:true,modules:new Set(['team','automation','promotions','push'])};
 export async function configure(){
   if(!environment.live) return;
   const res=await fetch('/api/profile',{cache:'no-store',signal:AbortSignal.timeout(8000)});
   if(!res.ok) throw Error('Studio unavailable');
+  licence.active=res.headers.get('X-Studio-Status')!=='restricted';
+  const enabled=res.headers.get('X-Studio-Modules');
+  if(enabled!==null)licence.modules=new Set(enabled.split(','));
   Object.assign(identity,await res.json());
   const f=identity.fields;
   for(const k of ['name','fullName','instructor','languages','tagline','headline','emphasis','logo'] as const)

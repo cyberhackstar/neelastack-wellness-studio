@@ -11,6 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @RestController
 class StudioProfile {
+    @org.springframework.beans.factory.annotation.Autowired private StudioLicence licence;
     @org.springframework.beans.factory.annotation.Value("${PUBLIC_SITE_URL:}") private String origin;
     private final JdbcTemplate db;
     private final JsonMapper json;
@@ -18,8 +19,10 @@ class StudioProfile {
     record Profile(int revision, Map<String,String> fields) {}
     @GetMapping("/api/profile")
     Profile read(){
-        return db.queryForObject("SELECT revision,settings::text FROM studio_profile WHERE id=1",
+        Profile result=db.queryForObject("SELECT revision,settings::text FROM studio_profile WHERE id=1",
             (rs,n)->new Profile(rs.getInt(1),json.readValue(rs.getString(2),new tools.jackson.core.type.TypeReference<Map<String,String>>(){})));
+        licence.defaults(result.fields());
+        return result;
     }
     static final List<String> programmes=List.of("morning-ritual","move-with-ease","mindful-reset","personal-coaching","yoga-foundations","everyday-wellness");
     private static boolean valid(String key,String value){

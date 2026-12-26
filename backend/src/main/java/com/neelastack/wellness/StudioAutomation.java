@@ -10,6 +10,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @RestController
 class StudioAutomation {
+    @org.springframework.beans.factory.annotation.Autowired private StudioLicence licence;
     private final String site;
     private final JdbcTemplate db;
     private final StudentAccess access;
@@ -23,6 +24,7 @@ class StudioAutomation {
     record Options(boolean recovery,boolean challenge,boolean interest){}
     @GetMapping("/api/followups")
     Options options(){
+        if(!licence.enabled("automation"))return new Options(false,false,false);
         return db.queryForObject("SELECT recovery,challenge,interest FROM studio_automation",
             (rs,n)->new Options(rs.getBoolean(1),rs.getBoolean(2),rs.getBoolean(3)));
     }
@@ -66,7 +68,7 @@ class StudioAutomation {
     }
     @Scheduled(fixedDelay=300000,initialDelay=120000)
     void deliver(){
-        if(!ready())return;
+        if(!ready() || !licence.enabled("automation"))return;
         for(var row:db.queryForList("SELECT * FROM eligible_followups ORDER BY due LIMIT 20")){
             String kind=(String)row.get("kind"),id=(String)row.get("source_id"),email=(String)row.get("email");
             boolean cart=kind.equals("recovery");

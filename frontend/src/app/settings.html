@@ -44,7 +44,7 @@
 <p role="status">{{note()}}</p>
 <a class="link" href="/" target="_blank" rel="noopener">View website ↗</a>
 </form>
-<details><summary>Automatic email follow-ups</summary>
+@if(enabled.has('automation')){<details><summary>Automatic email follow-ups</summary>
 @if(delivery();as d){
   <p>Only new registrations and checkouts with explicit permission qualify. Disabling a reminder cancels outstanding schedules.</p>
   @if(!d.ready){<p>Configure an HTTPS site address and outgoing mail before enabling.</p>}
@@ -55,9 +55,10 @@
   <p>{{d.stats.due}} due for review · {{d.stats.sent}} sent to mail server · {{d.stats.uncertain}} uncertain</p>
 }
 <p role="status">{{deliveryNote()}}</p></details>
+}
 @if(stats(); as data){
 <details><summary>Instagram campaigns and referral rewards</summary>
-<p>Publish a scheduled card on your link-in-bio page. Its share link puts that card first.</p>
+@if(enabled.has('promotions')){<p>Publish a scheduled card on your link-in-bio page. Its share link puts that card first.</p>
 <form (ngSubmit)="updateMarketing(promo)" ngNativeValidate>
 <label>Campaign tag<input name="tag" required [readonly]="editing" pattern="[a-z0-9_\-]{2,48}" placeholder="morning_flow" [(ngModel)]="promo.tag"></label>
 <label>Card headline<input name="headline" required maxlength="70" [(ngModel)]="promo.headline"></label>
@@ -81,6 +82,7 @@
 <label>Instagram link<input readonly [value]="link(item.tag)" (click)="$any($event.target).select()"></label></div>
 <div class="tools"><button class="link" (click)="editPromo(item)">Edit campaign</button><button class="link" (click)="copyLink(item.tag)">Copy link</button></div></article>
 }
+}
 <form (ngSubmit)="updateMarketing()" ngNativeValidate>
 <label>Distinct buyers needed for referral access<input type="number" name="target" min="1" max="20" required [(ngModel)]="data.target"></label>
 <p>{{data.earned}} students meet the saved target. Changing it immediately recalculates access when rewards are enabled.</p>
@@ -101,7 +103,7 @@
   <article><strong>{{c.source}} · {{c.campaign}}</strong><span>{{c.hits}} visits · {{c.registrations}} registrations · {{c.orders}} orders · {{c.paid}} paid · {{c.orders?(100*c.paid/c.orders).toFixed(1):0}}% checkout conversion · ₹{{(c.net/100).toFixed(2)}} after refunds</span></article>
 }
 </details>}
-<details><summary>Team access</summary>
+@if(enabled.has('team')){<details><summary>Team access</summary>
 <p>Sales can view and mark leads. Scheduling manages the weekly timetable and batch capacity. Staff sign in using passwords and emailed codes.</p>
 @for(s of staff();track s.username){
   <p>{{s.username}} · {{s.email}} · {{s.role}} <button class="link" (click)="team('DELETE','/'+s.username)">Remove access</button></p>
@@ -111,5 +113,5 @@
 <label>Staff email<input type="email" name="email" required [(ngModel)]="user.email"></label>
 <label>Initial password · 14+ characters<input type="password" autocomplete="new-password" name="password" required minlength="14" [(ngModel)]="user.password"></label>
 <label>Permissions<select name="role" [(ngModel)]="user.role"><option value="SALES">Sales</option><option value="SCHEDULE">Scheduling</option></select></label>
-<button class="btn">Add team member</button></form></details>
+<button class="btn">Add team member</button></form></details>}
 </section>

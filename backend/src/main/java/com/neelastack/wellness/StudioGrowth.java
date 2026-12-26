@@ -9,6 +9,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @RestController
 class StudioGrowth {
+    @org.springframework.beans.factory.annotation.Autowired private StudioLicence licence;
     private final JdbcTemplate db;
     StudioGrowth(JdbcTemplate db){this.db=db;}
     record Visit(String source,String campaign){}
@@ -56,6 +57,7 @@ class StudioGrowth {
     }
     @GetMapping("/api/promotions")
     List<Map<String,Object>> published(){
+        if(!licence.enabled("promotions"))return List.of();
         return db.queryForList("SELECT tag,headline,caption,destination,coupon,percent,ends::text FROM live_promotion ORDER BY starts DESC,tag");
     }
     @PutMapping("/api/admin/reward-target/{target}")

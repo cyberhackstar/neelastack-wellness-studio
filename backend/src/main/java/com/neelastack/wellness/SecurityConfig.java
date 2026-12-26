@@ -19,13 +19,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Configuration
 public class SecurityConfig {
     @Bean
-    org.springframework.security.core.userdetails.UserDetailsService accounts(
+    org.springframework.security.core.userdetails.UserDetailsService accounts(StudioLicence licence,
             org.springframework.jdbc.core.JdbcTemplate db,@Value("${spring.security.user.name}") String owner,
             @Value("${spring.security.user.password}") String password){
         String encoded="{bcrypt}"+new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(11).encode(password);
         return username->{
             var builder=org.springframework.security.core.userdetails.User.withUsername(username);
             if(owner.equals(username)) return builder.password(encoded).roles("OWNER").build();
+            if(!licence.enabled("team"))throw new org.springframework.security.core.userdetails.UsernameNotFoundException("Invalid login");
             return db.query("SELECT password_hash,role FROM studio_staff WHERE username=?",
                 (rs,n)->builder.password(rs.getString(1)).roles(rs.getString(2)).build(),username)
                 .stream().findFirst().orElseThrow(()->new org.springframework.security.core.userdetails.UsernameNotFoundException("Invalid login"));

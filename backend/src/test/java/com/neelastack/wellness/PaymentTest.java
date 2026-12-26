@@ -37,6 +37,7 @@ class PaymentTest {
     @Autowired StudioAutomation automation;
     @Autowired Memberships memberships;
     @Autowired PaymentReview review;
+    @Autowired StudioGrowth growth;
     @Autowired PaymentController ledger;
     private static volatile String refundList;
     private static volatile boolean timeout;
@@ -204,7 +205,7 @@ class PaymentTest {
     @Test @org.springframework.transaction.annotation.Transactional
     void bioPromotionUsesPublishedProductPrice(){
         jdbc.update("UPDATE product SET price=169900 WHERE slug='move-with-ease'");
-        var growth=new StudioGrowth(jdbc);
+
         var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
         growth.offer(new StudioGrowth.Offer("SUN20",20,today,today));
         growth.save(new StudioGrowth.Promotion("morning_flow","Sunrise","","move-with-ease","SUN20",today,today,true));

@@ -9,6 +9,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @RestController
 class ClassReminders {
+    @org.springframework.beans.factory.annotation.Autowired private StudioLicence licence;
     private final JdbcTemplate db;
     private final StudentAccess access;
     private final BrowserPush sender;
@@ -18,7 +19,7 @@ class ClassReminders {
     @GetMapping("/api/student/push")
     Map<String,Object> config(@RequestHeader("X-Student") String key){
         String email=access.student(key);
-        return Map.of("key",sender.publicKey(),"total",db.queryForObject("select count(*) from push_device where email=?",Integer.class,email));
+        return Map.of("key",licence.enabled("push")?sender.publicKey():"","total",db.queryForObject("select count(*) from push_device where email=?",Integer.class,email));
     }
     record Device(String endpoint,boolean check){}
     @PutMapping("/api/student/push")
@@ -45,7 +46,7 @@ class ClassReminders {
     @jakarta.annotation.PreDestroy void stop(){worker.shutdownNow();}
     @Scheduled(fixedDelay=30000)
     void tick(){
-        if(sender.publicKey().isBlank() || !running.compareAndSet(false,true))return;
+        if(!licence.enabled("push") || sender.publicKey().isBlank() || !running.compareAndSet(false,true))return;
         worker.execute(()->{
             try{remind();}
             catch(RuntimeException e){log.warn("Reminder batch failed ({})",e.getClass().getSimpleName());}
