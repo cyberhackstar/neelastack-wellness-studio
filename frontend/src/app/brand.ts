@@ -24,7 +24,7 @@ export interface Programme {
 export type Scene = 'sit' | 'stretch' | 'breathe' | 'pair' | 'leaf' | 'sun';
 
 export const BRAND = {
-  demo: true,
+  demo: true, logo:'', headline:'A little more', emphasis:'space to breathe.',
   name: 'AĀRA',
   fullName: 'AĀRA Wellness',
   instructor: 'Anaya Mehra',

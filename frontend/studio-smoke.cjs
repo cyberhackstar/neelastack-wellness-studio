@@ -18,6 +18,11 @@ async function check(){
     await page.getByLabel('User name').fill('admin');
     await page.getByLabel('Password').fill('ci-only');
     await button('Sign in').click();
+    await button('Brand & website').click();
+    await page.getByLabel('Studio name',{exact:true}).fill('Jaipur Studio');
+    await page.getByLabel('Headline',{exact:true}).fill('Room to move');
+    await button('Publish settings').click();
+    await page.getByText(/Published. Open the website/).waitFor();
     await button('Live studio').click();
     await page.getByText('Studio overview',{exact:true}).waitFor();
     await page.getByText('Announcements, FAQs, testimonials and bio links',{exact:true}).click();
@@ -37,6 +42,9 @@ async function check(){
     assert.equal(publicDates.status(),200);
     assert.doesNotMatch(await publicDates.text(),/Personal flow|member@example|abc-defg/);
     await page.goto(base+'/');
+    await page.locator('h1').filter({hasText:'Room to move'}).waitFor();
+    await page.getByRole('link',{name:'Jaipur Studio home'}).waitFor();
+    assert.equal((await page.request.get(base+'/api/icon/192')).status(),200);
     await page.locator('.notice').filter({hasText:'Morning workshop'}).waitFor();
     await page.goto(base+'/student-login/',{waitUntil:'networkidle'});
     await page.getByLabel('Email address',{exact:true}).fill('member@example.invalid');

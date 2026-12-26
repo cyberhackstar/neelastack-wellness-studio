@@ -1,4 +1,5 @@
 import { Refund } from './refund';
+import {Settings} from './settings';
 import { Manage } from './manage';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -9,7 +10,7 @@ import { BRAND } from './brand';
 
 @Component({
   selector: 'app-admin',
-  imports: [Refund, Manage, ReactiveFormsModule, RouterLink],
+  imports: [Settings, Refund, Manage, ReactiveFormsModule, RouterLink],
   templateUrl: './admin.html',
 })
 export class Admin {
@@ -21,7 +22,7 @@ export class Admin {
   protected readonly signedIn = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly tab = signal<'signups' | 'classes' | 'seats' | 'payments' | 'practice'>('signups');
+  protected readonly tab = signal<'signups' | 'classes' | 'seats' | 'payments' | 'practice' | 'settings'>('signups');
   protected readonly signUps = signal<SignUp[]>([]);
   protected readonly classes = signal<ClassSlot[]>([]);
   protected readonly seats = signal<Seats[]>([]);

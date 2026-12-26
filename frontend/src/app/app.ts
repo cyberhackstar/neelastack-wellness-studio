@@ -21,6 +21,7 @@ export class App {
   constructor() {
     inject(Router).events.subscribe((e) => {
       if (e instanceof NavigationEnd) {
+        if(typeof document!=='undefined') queueMicrotask(()=>{document.title=BRAND.fullName+' · '+BRAND.instructor;});
         this.menu.set(false);
         this.reg.close();
         this.bare.set(/^\/(link-in-bio|admin)/.test(e.urlAfterRedirects));

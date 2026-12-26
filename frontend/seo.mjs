@@ -24,6 +24,7 @@ for (const file of readdirSync(root,{recursive:true})) {
       '<script type="application/ld+json">'+JSON.stringify(schema).replaceAll('<','\\u003c')+'</script></head>');
     pages.push('<url><loc>'+url+'</loc></url>');
   }
+  html=html.replace('</head>','<link rel="manifest" href="/api/app.webmanifest"><link rel="apple-touch-icon" href="/api/icon/192"></head>');
   writeFileSync(path,html);
 }
 if(domain) {

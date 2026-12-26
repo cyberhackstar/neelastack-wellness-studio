@@ -1,0 +1,29 @@
+<section class="practice">
+<h2>Make it yours</h2>
+<p>Changes apply to this studio only. Edit the introduction, biography and social links in Live studio.</p>
+<div class="studio-preview" [style.background]="fields['ivory']" [style.color]="fields['forest']">
+  <small>{{fields['name']}} · {{fields['instructor']}}</small>
+  <h2>{{fields['headline']}} <em [style.color]="fields['terra']">{{fields['emphasis']}}</em></h2>
+  {{fields['tagline']}}
+</div>
+<form (ngSubmit)="save()">
+@for(group of sections;track $index){
+  <details [open]="$first"><summary>{{group.name}}</summary>
+    <div class="setting-grid">
+    @for(item of group.inputs;track item[0]){
+      <label>{{item[1]}}
+      @if(item[2]==='textarea'){
+        <textarea rows="5" [name]="item[0]" [(ngModel)]="fields[item[0]]" maxlength="4000"></textarea>
+      } @else {
+        <input [type]="item[2]||'text'" [name]="item[0]" [(ngModel)]="fields[item[0]]" [required]="item[2]!=='url'" [min]="10" [max]="item[0]==='minutes'?180:999999">
+      }</label>
+    }
+    </div>
+  </details>
+}
+<label><input type="checkbox" style="width:auto" name="published" [(ngModel)]="published"> Remove demo notices and sample testimonials. Requires approved hero, portrait and four policies. Review all other media and content first.</label>
+<p>Saving updates public prices for new orders. Existing purchases keep their original amount.</p>
+<button class="btn" [disabled]="busy()">Publish settings</button>
+<p role="status">{{note()}}</p>
+<a class="link" href="/" target="_blank" rel="noopener">View website ↗</a>
+</form></section>

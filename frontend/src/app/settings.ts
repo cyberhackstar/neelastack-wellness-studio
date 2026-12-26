@@ -1,0 +1,45 @@
+import {Component,signal} from '@angular/core';
+import {FormsModule} from '@angular/forms';
+import {identity,Profile} from './identity';
+import {BRAND,PROGRAMMES} from './brand';
+import {api,ApiError} from './api';
+
+@Component({selector:'studio-settings',imports:[FormsModule],templateUrl:'./settings.html'})
+export class Settings {
+  fields:Record<string,string>={
+    name:BRAND.name,fullName:BRAND.fullName,instructor:BRAND.instructor,tagline:BRAND.tagline,
+    languages:BRAND.languages,headline:BRAND.headline,emphasis:BRAND.emphasis,
+    forest:'#263f35',terra:'#8f5238',ivory:'#faf8f3',start:BRAND.challenge.start,minutes:String(BRAND.challenge.minutes),
+    am:'07:00',pm:'18:30',...identity.fields
+  };
+  published=this.fields['published']==='yes';
+  sections=[
+    {name:'Studio identity',inputs:[['name','Wordmark'],['fullName','Studio name'],['instructor','Instructor name'],['tagline','Tagline'],['languages','Teaching languages'],['headline','Headline'],['emphasis','Italic line']]},
+    {name:'Palette',inputs:[['forest','Primary','color'],['terra','Accent','color'],['ivory','Background','color']]},
+    {name:'Photography and logo',inputs:['logo','hero','heroSmall','portrait','challenge','finale'].map((k,i)=>[k,['Logo','Hero','Mobile hero','Instructor portrait','Challenge','Closing portrait'][i]+' HTTPS URL','url'])},
+    {name:'Challenge schedule · IST',inputs:[['start','Start date','date'],['minutes','Duration in minutes','number'],['am','First batch','time'],['pm','Second batch','time']]},
+    ...PROGRAMMES.map(p=>({name:p.name,inputs:[['title_'+p.slug,'Programme title'],['price_'+p.slug,'Price in rupees','number'],['summary_'+p.slug,'Summary','textarea'],['photo_'+p.slug,'Photo HTTPS URL','url']]})),
+    {name:'Policies',inputs:['privacy','terms','refunds','wellness'].map(k=>[k,k+' policy','textarea'])}
+  ];
+  constructor(){
+    for(const p of PROGRAMMES){
+      this.fields['price_'+p.slug]=String(p.price);
+      this.fields['title_'+p.slug]=p.name;
+      this.fields['summary_'+p.slug]=p.short;
+    }
+  }
+  busy=signal(false); note=signal('');
+  async save(){
+    if(this.busy()) return;
+    this.busy.set(true);
+    try{
+      const fields=Object.fromEntries(Object.entries(this.fields).map(([k,v])=>[k,String(v??'').trim()]).filter(([,v])=>v));
+      if(this.published) fields['published']='yes';else delete fields['published'];
+      const result=await api<Profile>('PUT','/api/admin/profile',{revision:identity.revision,fields});
+      Object.assign(identity,result);
+      this.note.set('Published. Open the website in a new tab to review.');
+    }catch(e){
+      this.note.set(e instanceof ApiError && e.status===409?'Settings changed elsewhere. Reload before editing.':'Check the fields, image URLs and required launch information.');
+    }finally{this.busy.set(false);}
+  }
+}

@@ -1,0 +1,41 @@
+import { BRAND, PROGRAMMES, NEEDS } from './brand';
+import { environment } from '../environments/environment';
+export interface Profile {revision:number;fields:Record<string,string>}
+export const identity:Profile={revision:0,fields:{}};
+export async function configure(){
+  if(!environment.live) return;
+  const res=await fetch('/api/profile',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!res.ok) throw Error('Studio unavailable');
+  Object.assign(identity,await res.json());
+  const f=identity.fields;
+  for(const k of ['name','fullName','instructor','languages','tagline','headline','emphasis','logo'] as const)
+    if(f[k]) BRAND[k]=f[k];
+  BRAND.firstName=BRAND.instructor.trim().split(/\s+/)[0];
+  BRAND.demo=f['published']!=='yes';
+  for(const k of ['forest','terra','ivory']) if(f[k]) document.documentElement.style.setProperty('--'+k,f[k]);
+  if(f['terra']) document.documentElement.style.setProperty('--terra-ink',f['terra']);
+  for(const k of Object.keys(BRAND.photos) as (keyof typeof BRAND.photos)[])
+    if(f[k]) BRAND.photos[k]=f[k];
+  if(f['hero'] && !f['heroSmall']) BRAND.photos.heroSmall=f['hero'];
+  const c=BRAND.challenge;
+  if(f['start']){
+    c.start=f['start'];
+    c.startLabel=new Date(c.start+'T00:00:00+05:30').toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric',timeZone:'Asia/Kolkata'});
+  }
+  if(f['minutes']) c.minutes=Number(f['minutes']);
+  for(const b of c.batches) if(f[b.id]){
+    [b.hour,b.minute]=f[b.id].split(':').map(Number);
+    b.label=f[b.id]+' IST';
+  }
+  for(const p of PROGRAMMES){
+    p.name=f['title_'+p.slug]||p.name;
+    p.short=f['summary_'+p.slug]||p.short;
+    p.price=Number(f['price_'+p.slug]||p.price);
+    if(f['photo_'+p.slug]){
+      for(const n of NEEDS) if(n.photo===p.photo) n.photo=f['photo_'+p.slug];
+      p.photo=f['photo_'+p.slug];
+    }
+  }
+  document.querySelector('meta[name=description]')?.setAttribute('content',BRAND.tagline);
+  if('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}

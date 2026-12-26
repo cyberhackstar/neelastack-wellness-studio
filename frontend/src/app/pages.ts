@@ -91,7 +91,7 @@ export class ChallengePage {
       @if(copy().youtube){ <a class="link" [href]="copy().youtube" rel="noreferrer">YouTube</a> }
       @if(copy().whatsapp){ <a class="link" [href]="'https://wa.me/'+copy().whatsapp" rel="noreferrer">WhatsApp</a> }
       <a class="btn ghost" routerLink="/">Visit my website</a>
-      <p class="note">Demonstration page · AI-generated portrait</p>
+      @if(brand.demo){<p class="note">Demonstration page · AI-generated portrait</p>}
     </section>
   `,
 })
@@ -102,6 +102,7 @@ export class BioPage {
   protected readonly brand = BRAND;
 }
 
+import { identity } from './identity';
 const LEGAL: Record<string, [string, string]> = {
   privacy: ['Privacy policy', environment.live
     ? 'When you register or buy, your name, phone number, email and chosen offer are stored so you can be contacted about it. Student access uses emailed login codes. The studio stores reservations, attendance and lesson completion and sends transactional class reminders. Payments are processed by Razorpay; card and bank details are never stored here. This is sample text: publish a full policy, including retention and deletion, before launch.'
@@ -120,7 +121,7 @@ const LEGAL: Record<string, [string, string]> = {
 })
 export class LegalPage {
   slug = input('');
-  protected page = computed(() => LEGAL[this.slug()] ?? ['Page not found', 'This page does not exist.']);
+  protected page = computed(() => identity.fields[this.slug()] && LEGAL[this.slug()] ? [LEGAL[this.slug()][0],identity.fields[this.slug()]] : LEGAL[this.slug()] ?? ['Page not found', 'This page does not exist.']);
 }
 
 

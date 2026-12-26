@@ -4,7 +4,7 @@
 <section class="hero">
   <div class="hero-copy">
     <p class="eyebrow">Live online yoga &amp; mindfulness</p>
-    <h1>A little more <em>space to breathe.</em></h1>
+    <h1>{{ brand.headline }} <em>{{ brand.emphasis }}</em></h1>
     <p class="lead">{{ copy().intro }}</p>
     <div class="actions">
       <button class="btn" (click)="reg.open('Free 14-Day Challenge')">Join my free 14-day challenge</button>
@@ -139,7 +139,7 @@
   </div>
 </section>
 
-<section class="wrap block quotes" id="stories">
+@if(brand.demo || section('testimonial').length){<section class="wrap block quotes" id="stories">
   <h2>Real people. <em>Personal journeys.</em></h2>
   @if(section('testimonial').length){
     @for(t of section('testimonial');track t.id){
@@ -155,6 +155,7 @@
   }
 </section>
 
+}
 <section class="wrap block" id="membership">
   <h2>Stay a <em>while.</em></h2>
   <div class="days" role="group" aria-label="Billing period">

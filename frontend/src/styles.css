@@ -275,3 +275,10 @@ app-student .block { padding-top:2rem; }
 .notice { text-align:center; padding:.65rem 1rem; color:var(--ivory); background:var(--forest); overflow-wrap:anywhere; }
 .notice strong { margin-inline-end:.6rem; }
 .quotes figure + figure { margin-top:2.5rem; }
+
+.studio-preview{padding:clamp(1.5rem,5vw,4rem);margin:1rem 0;border-radius:1rem;overflow-wrap:anywhere}
+.studio-preview h2{color:inherit}
+.studio studio-settings form{display:block;max-width:100%}
+.setting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:1rem;padding:1rem 0}
+.setting-grid input[type=color]{height:3rem;cursor:pointer;padding:.2rem}
+.setting-grid textarea{width:100%;font:inherit}
