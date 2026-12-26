@@ -1,4 +1,4 @@
-import { content, defaults, listDates, Session, when } from './practice';
+import { Block, blocks, content, defaults, listDates, Session, when } from './practice';
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../environments/environment';
@@ -41,6 +41,8 @@ export class Home {
   private timer?: ReturnType<typeof setTimeout>;
 
   copy=signal(defaults);
+  editorial=signal<Block[]>([]);
+  section(kind:string){return this.editorial().filter(b=>b.kind===kind);}
   dates=signal<Session[]>([]);
   when=when;
   datesFailed=signal(false);
@@ -48,6 +50,7 @@ export class Home {
     // Clock-dependent values run in the browser so prerendered HTML never goes stale.
     afterNextRender(() => {
       void this.loadSchedule();
+      void blocks().then(data=>this.editorial.set(data)).catch(()=>{});
       void content().then(v=>this.copy.set(v)).catch(()=>{});
       void listDates().then(v=>this.dates.set(v)).catch(()=>this.datesFailed.set(true));
       this.day.set(new Date().getDay() || 7);

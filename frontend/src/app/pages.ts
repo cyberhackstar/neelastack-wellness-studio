@@ -1,4 +1,4 @@
-import { content, defaults } from './practice';
+import { Block, blocks, content, defaults } from './practice';
 import { Component, afterNextRender, signal, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { environment } from '../environments/environment';
@@ -81,6 +81,7 @@ export class ChallengePage {
       <app-art scene="sit" [photo]="brand.photos.portrait" [alt]="brand.instructor" [eager]="true" />
       <h1>{{ brand.instructor }}</h1>
       <p>{{ brand.tagline }}</p>
+      @for(b of links();track b.id){<a class="btn ghost" rel="noreferrer" [href]="b.body">{{ b.heading }}</a>}
       <a class="btn" routerLink="/free-yoga-challenge">Free 14-day challenge</a>
       <a class="btn ghost" routerLink="/" fragment="programmes">Programmes</a>
       <a class="btn ghost" routerLink="/" fragment="classes">Live class schedule</a>
@@ -95,8 +96,9 @@ export class ChallengePage {
   `,
 })
 export class BioPage {
+  links=signal<Block[]>([]);
   copy=signal(defaults);
-  constructor(){afterNextRender(()=>{void content().then(v=>this.copy.set(v)).catch(()=>{});});}
+  constructor(){afterNextRender(()=>{void blocks().then(data=>this.links.set(data.filter(b=>b.kind==='link'))).catch(()=>{});void content().then(v=>this.copy.set(v)).catch(()=>{});});}
   protected readonly brand = BRAND;
 }
 

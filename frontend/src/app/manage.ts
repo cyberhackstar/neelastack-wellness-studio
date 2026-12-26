@@ -2,7 +2,7 @@ import { Component, signal, afterNextRender } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { api, ApiError } from './api';
 import { environment } from '../environments/environment';
-import { Roster, Session, when, future, content, defaults, saveCopy, listDates } from './practice';
+import { Block, Roster, Session, when, future, content, defaults, saveCopy, listDates } from './practice';
 
 @Component({
   selector:'app-manage',imports:[FormsModule],templateUrl:'./manage.html'
@@ -18,10 +18,31 @@ export class Manage {
   lesson={slug:'yoga-foundations',title:'',url:''};
   copy={...defaults};
   confirm=signal(0);
+  panel=signal<{
+    blocks:Block[];
+    contacts:{email:string;phone:string;requested:string;approved?:string}[];
+    subscriptions:{email:string;plan:string;state:string;id:string}[];
+    sessions:{title:string;sessions:number;reserved:number;attended:number}[];
+    stats:{members:number;leads:number;invitations:number;uncertain:number;renewals:number};
+  }|null>(null);
+  block:Block=this.blank();
+  blank():Block{return {id:0,kind:'notice',heading:'',body:'',position:0,published:false};}
+  select(b:Block){this.block={...b};}
+  saveBlock(){
+    return this.run(async()=>{
+      await api('POST','/api/admin/editorial/'+this.block.id,this.block);
+      this.block=this.blank();
+      await this.load();this.message.set('Content saved.');
+    });
+  }
+  removeBlock(b:Block){
+    if(confirm('Remove '+b.heading+'?')) void this.edit('editorial/'+b.id,undefined,'DELETE');
+  }
   constructor(){
     afterNextRender(()=>void this.run(async()=>{this.copy=await content();await this.load();}));
   }
   async load(){
+    if(this.live) this.panel.set(await api<NonNullable<ReturnType<typeof this.panel>>>('GET','/api/admin/tools'));
     this.state.set(this.live ? await api<Roster>('GET','/api/admin/practice') :
       {passes:[],dates:await listDates(),lessons:[],roster:[],failed:0});
   }

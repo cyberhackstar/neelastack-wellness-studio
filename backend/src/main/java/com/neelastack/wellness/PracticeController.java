@@ -15,6 +15,7 @@ import static org.springframework.http.HttpStatus.*;
 class PracticeController {
     private final JdbcTemplate db;
     @org.springframework.beans.factory.annotation.Autowired Memberships memberships;
+    @org.springframework.beans.factory.annotation.Autowired WhatsApp whatsapp;
     private final StudentAccess access;
     PracticeController(JdbcTemplate db,StudentAccess access) { this.db=db; this.access=access; }
 
@@ -62,7 +63,7 @@ class PracticeController {
     @GetMapping("/student/dashboard")
     Map<String,Object> dashboard(@RequestHeader("X-Student") String key) {
         String email = access.student(key);
-        return Map.of("billing",memberships.info(email),"pass",db.queryForList("""
+        return Map.of("reminders",whatsapp.preference(email),"billing",memberships.info(email),"pass",db.queryForList("""
                 SELECT plan,expiry::text AS expiry FROM current_members WHERE email=? ORDER BY expiry DESC LIMIT 1
                 """,email).stream().findFirst().orElse(Map.of()),"email",email,"dates",db.queryForList(LIST+" FROM practice p WHERE (invited IS NULL OR invited=?) AND NOT cancelled AND starts>now() ORDER BY invited NULLS LAST,starts LIMIT 200",email),"bookings",db.queryForList("""
             SELECT p.id,p.title,p.starts,p.minutes,r.state,p.cancelled,p.invited IS NOT NULL AS personal,

@@ -85,6 +85,15 @@ export class Student {
     this.busy.set(true); this.note.set('');
     try { await work(); } catch(e){ this.failure(e); } finally { this.busy.set(false); }
   }
+  whatsapp='';
+  waConsent=false;
+  preference(stop:boolean){
+    return this.run(async()=>{
+      await student(stop?'reminders/stop':'reminders',this.key,stop?{}:{phone:this.whatsapp,consent:this.waConsent});
+      this.whatsapp=''; this.waConsent=false;
+      await this.refresh();
+    });
+  }
   consent=false;
   stop=signal(false);
   subscribe(plan:string,amount:number){

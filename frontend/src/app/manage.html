@@ -1,5 +1,45 @@
 <section class="practice">
   <p role="status">{{ message() }}</p>
+  @if(panel();as p){
+    <h2>Studio overview</h2>
+    <p>Last 30 days · {{ p.stats.leads }} enquiries and registrations · ₹{{ (p.stats.renewals/100).toLocaleString('en-IN') }} recurring payments after refunds</p>
+    <p>{{ p.stats.members }} current members · {{ p.stats.invitations }} upcoming private slots</p>
+    <details><summary>Attendance by class · last 30 days</summary>
+      @for(s of p.sessions;track s.title){
+        <article>{{ s.title }} · {{ s.sessions }} sessions · {{ s.attended }} of {{ s.reserved }} bookings marked attended</article>
+      } @empty {<p>No completed classes yet.</p>}
+    </details>
+    <details><summary>Recurring memberships</summary>
+      @for(c of p.subscriptions;track c.id){<article>{{ c.email }} · {{ c.plan }} · {{ c.state }} · {{ c.id }}</article>}
+    </details>
+    <details><summary>WhatsApp preferences · {{ p.stats.uncertain }} unconfirmed sends in 30 days</summary>
+      <p>Verify ownership directly with each student before approval.</p>
+      @for(c of p.contacts;track c.email){
+        <article>{{ c.email }} · +{{ c.phone }}
+          @if(c.approved){Confirmed} @else {
+            <button class="link" (click)="edit('reminders',{email:c.email,phone:c.phone,requested:c.requested})">I verified this number</button>
+          }
+        </article>
+      }
+    </details>
+    <details><summary>Announcements, FAQs, testimonials and bio links</summary>
+      @for(b of p.blocks;track b.id){
+        <article>{{ b.heading }} · {{ b.published?'Published':'Draft' }}
+          <button class="link" (click)="select(b)">Edit</button>
+          <button class="link" (click)="removeBlock(b)">Remove</button>
+        </article>
+      }
+      <form (ngSubmit)="saveBlock()" ngNativeValidate>
+        <label>Placement<select name="kind" [(ngModel)]="block.kind"><option value="notice">Homepage announcement</option><option value="faq">FAQ</option><option value="testimonial">Approved student story</option><option value="link">Link in bio</option></select></label>
+        <label>Heading, question or attribution<input name="heading" maxlength="120" required [(ngModel)]="block.heading"/></label>
+        <label>{{block.kind==='link'?'HTTPS address':'Text'}}<textarea name="body" rows="4" required maxlength="600" [(ngModel)]="block.body"></textarea></label>
+        <label>Display order<input type="number" name="position" min="0" max="999" [(ngModel)]="block.position" required/></label>
+        <label><input type="checkbox" style="width:auto" name="published" [(ngModel)]="block.published"/> Publish on save</label>
+        <button class="btn" [disabled]="busy()">Save {{block.id?'changes':'new item'}}</button>
+        <button class="link" type="button" (click)="block=blank()">Reset editor</button>
+      </form>
+    </details>
+  }
   @if (state(); as data) {
     @if (data.failed) { <p class="error">{{ data.failed }} emails need attention after five attempts.</p> }
     <h2>Live studio</h2>

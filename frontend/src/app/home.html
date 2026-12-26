@@ -1,3 +1,6 @@
+@for(n of section('notice');track n.id){
+  <aside class="notice"><strong>{{ n.heading }}</strong> {{ n.body }}</aside>
+}
 <section class="hero">
   <div class="hero-copy">
     <p class="eyebrow">Live online yoga &amp; mindfulness</p>
@@ -138,12 +141,18 @@
 
 <section class="wrap block quotes" id="stories">
   <h2>Real people. <em>Personal journeys.</em></h2>
+  @if(section('testimonial').length){
+    @for(t of section('testimonial');track t.id){
+      <figure><blockquote>{{ t.body }}</blockquote><figcaption>{{ t.heading }}</figcaption></figure>
+    }
+  } @else {
   <figure aria-live="polite">
     <blockquote>{{ stories[story()].quote }}</blockquote>
     <figcaption>{{ stories[story()].who }} · {{ stories[story()].programme }} · Demonstration testimonial</figcaption>
   </figure>
   <button class="round" (click)="move(-1)" aria-label="Previous story">←</button>
   <button class="round" (click)="move(1)" aria-label="Next story">→</button>
+  }
 </section>
 
 <section class="wrap block" id="membership">
@@ -168,6 +177,9 @@
 
 <section class="wrap block faq">
   <h2>Questions, <em>answered.</em></h2>
+  @for(f of section('faq');track f.id){
+    <details><summary>{{ f.heading }}</summary><p>{{ f.body }}</p></details>
+  }
   @for (f of faqs; track f[0]) {
     <details><summary>{{ f[0] }}</summary><p>{{ f[1] }}</p></details>
   }

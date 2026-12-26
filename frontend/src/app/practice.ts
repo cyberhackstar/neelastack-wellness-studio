@@ -16,6 +16,7 @@ export interface Roster {
   lessons:Lesson[]; failed:number;
 }
 export interface Dashboard {
+  reminders?:{enabled:boolean;choice:{phone?:string;confirmed?:boolean}};
   billing?:{
     options:{plan:string;amount:number}[];
     contracts:{id:string;plan:string;amount:number;state:string;checkout?:string}[];
@@ -104,4 +105,9 @@ export function calendar(s:Session) {
   const href=URL.createObjectURL(new Blob([body],{type:'text/calendar'}));
   Object.assign(document.createElement('a'),{href,download:'practice.ics'}).click();
   setTimeout(()=>URL.revokeObjectURL(href),1000);
+}
+
+export interface Block {id:number; kind:string; heading:string; body:string; position:number; published:boolean}
+export function blocks():Promise<Block[]>{
+  return environment.live?api<Block[]>('GET','/api/editorial'):Promise.resolve([]);
 }

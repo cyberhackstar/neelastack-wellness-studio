@@ -40,7 +40,7 @@ class PracticeTest {
     @Autowired JdbcTemplate db;
 
     @BeforeEach @AfterEach void clean() {
-        db.execute("TRUNCATE studio_pass, lesson, practice, reservation, student_session, studio_mail, login_code CASCADE");
+        db.execute("TRUNCATE editorial, reminder_choice, studio_pass, lesson, practice, reservation, student_session, studio_mail, login_code CASCADE");
     }
 
     long publish(int hours) {
@@ -122,5 +122,28 @@ class PracticeTest {
         assertTrue(media.video(secret,id).getBody().exists());
         api.revoke(pass);
         assertThrows(ResponseStatusException.class,()->media.video(secret,id));
+    }
+
+    @Autowired StudioTools tools;
+    @Autowired WhatsApp reminders;
+    @Test void unpublishedContentIsPrivateAndRemindersRequireApproval() {
+        tools.save(0,new StudioTools.Block("faq","Question","Answer",1,false));
+        assertTrue(tools.publicBlocks().isEmpty());
+        long item=db.queryForObject("SELECT id FROM editorial",Long.class);
+        tools.save(item,new StudioTools.Block("faq","Question","Answer",1,true));
+        assertEquals(1,tools.publicBlocks().size());
+        assertTrue(tools.tools().containsKey("stats"));
+        String email="invite@example.com";
+        db.update("insert into student_session values (?,?,now()+interval '1 hour')",StudentAccess.hash("key"),email);
+        long id=publish(1);
+        api.book("key",new PracticeController.Booking(id,null));
+        db.update("UPDATE practice SET starts=now()+interval '18 minutes'");
+        db.update("INSERT INTO reminder_choice(email,phone) VALUES (?,?)",email,"919000000000");
+        assertTrue(reminders.due().isEmpty());
+        String requested=db.queryForObject("SELECT requested::text FROM reminder_choice",String.class);
+        reminders.approve(new WhatsApp.Approval(email,"919000000000",requested));
+        assertEquals(1,reminders.due().size());
+        reminders.stop("key");
+        assertTrue(reminders.due().isEmpty());
     }
 }

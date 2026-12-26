@@ -76,6 +76,21 @@
         <p>{{ brand.instructor }} · Self-reported participation, no professional accreditation</p>
       </section>
     }
+    @if(me.reminders;as wa){
+      @if(wa.enabled || wa.choice.phone){
+        <h2>WhatsApp reminders</h2>
+        @if(wa.choice.phone){
+          <p>+{{ wa.choice.phone }} · {{ wa.choice.confirmed?'On':'Awaiting verification by the studio' }}</p>
+          <button class="link" [disabled]="busy()" (click)="preference(true)">Stop reminders and remove number</button>
+        } @else {
+          <form (ngSubmit)="preference(false)" ngNativeValidate>
+            <label>WhatsApp number including country code<input type="tel" name="number" [(ngModel)]="whatsapp" placeholder="919876543210" pattern="[1-9][0-9]{7,14}" required /></label>
+            <label><input style="width:auto" name="reminders" type="checkbox" [(ngModel)]="waConsent" required /> Send me a WhatsApp reminder before booked sessions. I can turn this off here.</label>
+            <button class="btn" [disabled]="busy() || !waConsent">Request reminders</button>
+          </form>
+        }
+      }
+    }
     <h2>Practice history</h2>
     @for (s of history(); track s.id) {
       <article>{{ s.title }} · {{ when(s.starts) }} <strong>{{ s.cancelled ? 'Class cancelled' : s.state==='attended' ? 'Attended' : 'Ended' }}</strong></article>
