@@ -27,6 +27,7 @@ def prepare(root, slug, destination, media_root):
             'ADMIN_PASSWORD':secrets.token_urlsafe(32),'DB_PASSWORD':secrets.token_urlsafe(32)}
     template=(repo/'.env.example').read_text().splitlines()
     media.mkdir(mode=0o755,parents=True)
+    media.chmod(0o755)
     try:
         with os.fdopen(os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as file:
             for line in template:

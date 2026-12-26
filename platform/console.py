@@ -39,6 +39,8 @@ def number(value, low, high):
 
 def save(path, data):
     path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    if path.name == 'policy.json':
+        path.parent.chmod(0o755)
     with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as file:
         json.dump(data, file)
         file.flush()
@@ -126,6 +128,8 @@ class Registry:
 
 
 class Console(BaseHTTPRequestHandler):
+    timeout = 10
+
     def reply(self, code, obj, mime='application/json'):
         body = obj if isinstance(obj,bytes) else json.dumps(obj).encode()
         self.send_response(code)

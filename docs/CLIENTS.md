@@ -1,5 +1,7 @@
 # Onboard an instructor
 
+For managed production installations start with [the private operator console](PLATFORM.md). Keep using the registered project ID and generated environment file on every release.
+
 Use the same code revision for every studio. Each installation serves one instructor. There is no shared tenant switcher. Never repurpose a populated database by changing the brand.
 
 ## 1. Isolate each installation

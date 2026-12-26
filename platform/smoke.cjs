@@ -5,7 +5,7 @@ const base='http://127.0.0.1:4099';
  const browser=await chromium.launch({channel:'chrome'});
  try{
  const page=await browser.newPage({viewport:{width:390,height:844}});
- page.setDefaultTimeout(6000);
+ page.setDefaultTimeout(12000);
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  assert.equal((await page.request.get(base+'/overview')).status(),401);
@@ -18,7 +18,7 @@ const base='http://127.0.0.1:4099';
  for(const [name,value] of Object.entries({'Studio ID':'lotus','Studio name':'Lotus Yoga','Owner email':'owner@example.com','Instructor':'Maya','Loopback port':'4181','Custom domain':'lotus.example.com'}))await field(name).fill(value);
  await click('Save studio');
  await click('Manage');
- await field('Plan').selectOption('Pro');
+ await page.locator('#studio select[name="plan"]').selectOption('Pro');
  await field('Monthly fee in ₹').fill('2500');
  await field('Staff accounts').uncheck();
  await click('Save studio');

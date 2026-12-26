@@ -67,7 +67,7 @@ class StudioLicence extends OncePerRequestFilter implements WebMvcConfigurer {
         if(p!=LEGACY && !p.domain().equalsIgnoreCase(req.getServerName())){res.setStatus(421);return;}
         req.setAttribute("studio.policy",p);
         res.setHeader("X-Studio-Status",p.active()?"active":"restricted");
-        res.setHeader("X-Studio-Modules",p.active()?String.join(",",p.modules()):"");
+        res.setHeader("X-Studio-Modules",p.active()&&!p.modules().isEmpty()?String.join(",",p.modules()):"none");
         chain.doFilter(req,res);
     }
     static boolean permitted(Policy p,String method,String path){
@@ -92,7 +92,8 @@ class StudioLicence extends OncePerRequestFilter implements WebMvcConfigurer {
                 Policy p=(Policy)req.getAttribute("studio.policy");
                 String mapped=(String)req.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
                 if(mapped!=null && mapped.endsWith("/{operation:pause|resume}") &&
-                   req.getRequestURI().endsWith("/pause"))mapped="/api/student/membership/id/pause";
+                   req.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?,?> params &&
+                   "pause".equals(params.get("operation")))mapped="/api/student/membership/id/pause";
                 if(p==null || mapped==null || !permitted(p,req.getMethod(),mapped)){
                     res.setStatus(403);return false;
                 }
