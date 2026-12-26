@@ -48,7 +48,10 @@ class Memberships {
         return offerings;
     }
     Map<String,Object> info(String email) {
-        return Map.of("options",options(),"contracts",db.queryForList("""
+        return Map.of("credits",db.queryForObject("SELECT count(*) FROM free_units WHERE email=?",Integer.class,email),
+            "frozen",db.queryForList("SELECT plan,frozen_on::text AS since FROM studio_pass WHERE email=? AND frozen_on IS NOT NULL",email),
+            "next",db.queryForList("SELECT plan,months,amount FROM plan_choice WHERE email=?",email),
+            "options",options(),"contracts",db.queryForList("""
             SELECT id,plan,months,state,ending,amount,CASE WHEN state='created' THEN checkout END AS checkout
             FROM recurring WHERE email=? AND state NOT IN ('completed','expired','cancelled')
             """,email),"charges",db.queryForList("""
@@ -73,8 +76,8 @@ class Memberships {
         db.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))",email);
         if(db.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM recurring WHERE email=? AND state NOT IN ('completed','expired','cancelled'))
-                OR EXISTS(SELECT 1 FROM current_members WHERE email=?)
-            """,Boolean.class,email,email)) throw new ResponseStatusException(CONFLICT);
+                OR EXISTS(SELECT 1 FROM current_members WHERE email=?) OR EXISTS(SELECT 1 FROM studio_pass WHERE email=? AND frozen_on IS NOT NULL)
+            """,Boolean.class,email,email,email)) throw new ResponseStatusException(CONFLICT);
         String plan=planId(choice.plan(),months);
         JsonNode details=provider.plan(plan);
         String period=details.path("period").asString("");
@@ -90,6 +93,50 @@ class Memberships {
            !url.matches("https://(rzp[.]io|rzp[.]to|razorpay[.]com)/[A-Za-z0-9/_-]+")) throw new ResponseStatusException(BAD_GATEWAY);
         db.update("INSERT INTO recurring(id,email,plan,provider_plan,amount,checkout,months) VALUES (?,?,?,?,?,?,?)",
             id,email,choice.plan(),plan,choice.amount(),url,months);
+        db.update("DELETE FROM plan_choice WHERE email=?",email);
+    }
+
+    @PostMapping("/{id}/switch")
+    @ResponseStatus(NO_CONTENT)
+    @Transactional
+    void change(@RequestHeader("X-Student") String key,@PathVariable String id,@RequestBody Choice choice){
+        String email=access.student(key);
+        if(!choice.consent() || choice.months()==null || options().stream().noneMatch(o->
+          o.get("plan").equals(choice.plan()) && o.get("months").equals(choice.months()) && o.get("amount").equals(choice.amount())))
+            throw new ResponseStatusException(BAD_REQUEST);
+        db.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))",email);
+        if(db.queryForList("""
+          SELECT id FROM recurring WHERE email=? AND id=? AND state IN ('active','paused')
+          AND (plan<>? OR months<>?) FOR UPDATE
+          """,email,id,choice.plan(),choice.months()).isEmpty())throw new ResponseStatusException(CONFLICT);
+        db.update("""
+          INSERT INTO plan_choice VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE
+          SET plan=excluded.plan,months=excluded.months,amount=excluded.amount
+          """,email,choice.plan(),choice.months(),choice.amount());
+        cancel(key,id);
+    }
+
+    @PostMapping("/{id}/{operation:pause|resume}")
+    @ResponseStatus(NO_CONTENT)
+    @Transactional
+    void pause(@RequestHeader("X-Student") String key,@PathVariable String id,@PathVariable String operation){
+        String email=access.student(key);
+        boolean pausing=operation.equals("pause");
+        String before=pausing?"active":"paused",after=pausing?"paused":"active";
+        var contracts=db.queryForList("""
+            SELECT provider_plan FROM recurring WHERE id=? AND email=? AND state=? AND NOT ending FOR UPDATE
+            """,String.class,id,email,before);
+        if(contracts.isEmpty() || !provider.enabled())throw new ResponseStatusException(CONFLICT);
+        JsonNode current=provider.subscription(id);
+        if(!id.equals(current.path("id").asString("")) || !contracts.getFirst().equals(current.path("plan_id").asString("")))
+            throw new ResponseStatusException(BAD_GATEWAY);
+        String state=current.path("status").asString("");
+        if(before.equals(state)){
+            var result=provider.pauseOrResume(id,pausing);
+            if(!id.equals(result.path("id").asString("")) || !after.equals(result.path("status").asString("")) ||
+               !contracts.getFirst().equals(result.path("plan_id").asString(""))) throw new ResponseStatusException(BAD_GATEWAY);
+        }else if(!after.equals(state))throw new ResponseStatusException(CONFLICT);
+        db.update("UPDATE recurring SET state=?,event_time=greatest(event_time,?) WHERE id=?",after,java.time.Instant.now().getEpochSecond(),id);
     }
 
     @PostMapping("/{id}/cancel")

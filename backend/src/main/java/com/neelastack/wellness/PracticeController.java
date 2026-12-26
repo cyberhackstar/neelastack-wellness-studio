@@ -57,7 +57,7 @@ class PracticeController {
 
     @GetMapping("/admin/practice")
     Map<String,Object> roster() {
-        return Map.of("passes",db.queryForList("SELECT email,plan,until_date::text AS expiry FROM studio_pass ORDER BY until_date"),"dates",db.queryForList(LIST+",meeting,invited FROM practice p ORDER BY starts DESC"),
+        return Map.of("passes",db.queryForList("SELECT email,plan,until_date::text AS expiry,frozen_on::text AS frozen FROM studio_pass ORDER BY until_date"),"dates",db.queryForList(LIST+",meeting,invited FROM practice p ORDER BY starts DESC"),
             "roster",db.queryForList("SELECT id,practice_id AS event,email,state FROM reservation WHERE state<>'cancelled' ORDER BY id"),
             "lessons",db.queryForList("SELECT * FROM lesson ORDER BY id"),
             "failed",db.queryForObject("SELECT count(*) FROM studio_mail WHERE attempts>=5",Integer.class));
@@ -131,17 +131,18 @@ class PracticeController {
         }
         String state=full?"waiting":"booked";
         String credit=null;
+        int unit=1;
         if(Boolean.TRUE.equals(db.queryForObject("SELECT prepaid FROM practice WHERE id=?",Boolean.class,id))){
             if(full) throw new ResponseStatusException(CONFLICT);
-            credit=db.queryForList("""
-              SELECT o.order_id FROM payment_order o JOIN purchase_summary s USING(order_id)
-              WHERE lower(o.email)=? AND o.slug='personal-coaching' AND s.display_status='paid'
-                AND NOT EXISTS(SELECT 1 FROM reservation r WHERE r.credit=o.order_id AND r.state<>'cancelled')
-                AND NOT EXISTS(SELECT 1 FROM refund_request f WHERE f.order_id=o.order_id AND f.state IN ('pending','unknown'))
-              ORDER BY o.paid_at LIMIT 1 FOR UPDATE OF o
-              """,String.class,email).stream().findFirst().orElseThrow(()->new ResponseStatusException(PAYMENT_REQUIRED));
+            var candidate=db.queryForList("SELECT order_id,unit FROM free_units WHERE email=? ORDER BY paid_at,order_id,unit LIMIT 1",email)
+                .stream().findFirst().orElseThrow(()->new ResponseStatusException(PAYMENT_REQUIRED));
+            credit=(String)candidate.get("order_id");
+            unit=((Number)candidate.get("unit")).intValue();
+            db.queryForList("SELECT order_id FROM payment_order WHERE order_id=? FOR UPDATE",credit);
+            if(!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM free_units WHERE order_id=? AND unit=? AND email=?)",Boolean.class,credit,unit,email)))
+                throw new ResponseStatusException(CONFLICT);
         }
-        db.update("INSERT INTO reservation(practice_id,email,state,credit) VALUES (?,?,?,?)",id,email,state,credit);
+        db.update("INSERT INTO reservation(practice_id,email,state,credit,credit_unit) VALUES (?,?,?,?,?)",id,email,state,credit,unit);
         notice(id,email,full?"Added to waitlist":"Seat confirmed");
         return Map.of("state",state);
     }
@@ -243,12 +244,37 @@ class PracticeController {
         if(pass.expiry().isBefore(LocalDate.now(ZoneId.of("Asia/Kolkata"))))
             throw new ResponseStatusException(BAD_REQUEST);
         String email=pass.email().toLowerCase(Locale.ROOT);
-        db.update("""
+        if(db.update("""
             INSERT INTO studio_pass(email,plan,until_date) VALUES (?,?,?)
-            ON CONFLICT(email) DO UPDATE SET plan=excluded.plan,until_date=excluded.until_date,reminded=false
-            """,email,pass.plan(),java.sql.Date.valueOf(pass.expiry()));
+            ON CONFLICT(email) DO UPDATE SET plan=excluded.plan,until_date=excluded.until_date,reminded=false WHERE studio_pass.frozen_on IS NULL
+            """,email,pass.plan(),java.sql.Date.valueOf(pass.expiry()))==0) throw new ResponseStatusException(CONFLICT);
         db.update("INSERT INTO studio_mail(email,subject,message) VALUES (?,?,?)",email,
                 "Your membership was updated",pass.plan()+" access through "+pass.expiry()+" IST. No automatic renewal.");
+    }
+
+    @PostMapping("/admin/pass/{action}")
+    @Transactional
+    @ResponseStatus(NO_CONTENT)
+    void freeze(@Valid @RequestBody Pass pass,@PathVariable String action){
+        String email=pass.email().toLowerCase(Locale.ROOT);
+        db.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))",email);
+        LocalDate today=LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        int updated=switch(action){
+            case "freeze" -> db.update("""
+                UPDATE studio_pass SET frozen_on=? WHERE email=? AND plan=? AND until_date=? AND until_date>=? AND frozen_on IS NULL
+                """,today,email,pass.plan(),pass.expiry(),today);
+            case "resume" -> db.update("""
+                UPDATE studio_pass SET until_date=until_date+(?::date-frozen_on),frozen_on=NULL,reminded=false
+                WHERE email=? AND plan=? AND until_date=? AND frozen_on IS NOT NULL
+                """,today,email,pass.plan(),pass.expiry());
+            case "change" -> db.update("""
+                UPDATE studio_pass SET plan=? WHERE email=? AND until_date=? AND until_date>=? AND frozen_on IS NULL
+                """,pass.plan(),email,pass.expiry(),today);
+            default -> throw new ResponseStatusException(BAD_REQUEST);
+        };
+        if(updated!=1)throw new ResponseStatusException(CONFLICT);
+        db.update("INSERT INTO studio_mail(email,subject,message) VALUES(?,?,?)",email,"Studio pass updated",
+            "Your instructor updated your "+pass.plan()+" pass ("+action+"). Sign in to check access. This does not change a payment mandate.");
     }
 
     @PostMapping("/admin/revoke")

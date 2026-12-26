@@ -13,6 +13,8 @@
       @if (live) { <button class="link" (click)="logout()" [disabled]="busy()">Sign out</button> }
     </div>
     @if(me.pass?.plan){ <p>{{ me.pass?.plan }} membership · Active through {{ me.pass?.expiry }} IST</p> }
+    @if(me.billing?.credits){<p>Private coaching · {{me.billing?.credits}} available credits</p>}
+    @for(f of me.billing?.frozen;track f.plan){<p>{{f.plan}} pass frozen since {{f.since}}. Contact your instructor to resume.</p>}
     <h2>Coming up</h2>
     @for (s of upcoming(); track s.id) {
       <article>
@@ -134,18 +136,32 @@
     @if(me.billing; as billing){
       @if(billing.contracts.length || billing.options.length || billing.charges.length){
         <h2 id="membership">Membership and billing</h2>
+        @for(next of billing.next;track next.plan){
+          <p>Next choice · {{next.plan}} every {{next.months}} month(s). No automatic charge. After paid access expires, review current pricing and authorise your new plan below.</p>
+        }
         @for(c of billing.contracts;track c.id){
           <article>
             <div>{{ c.plan }} · {{ money(c.amount) }} every {{c.months}} month(s) · {{ c.state }}
               @if(c.checkout){ <p><a class="btn" [href]="c.checkout" target="_blank" rel="noreferrer">Authorise in Razorpay</a></p> }
             </div>
+            @if(c.state==='active'||c.state==='paused'){
+              <button class="link" [disabled]="busy()" (click)="changeBilling(c.id,c.state==='active'?'pause':'resume')">{{c.state==='active'?'Pause billing':'Resume billing'}}</button>
+              <details><summary>Change plan</summary>
+                <p>Stop this mandate and keep paid access until expiry. Return to approve the new plan after expiry.</p>
+                @for(o of billing.options;track o.plan+o.months){
+                  @if(c.plan!==o.plan || c.months!==o.months){
+                    <button class="link" [disabled]="busy()" (click)="changeBilling(c.id,'switch',o)">{{o.plan}} · {{money(o.amount)}} every {{o.months}} month(s)</button>
+                  }
+                }
+              </details>
+            }
             @if(stop()){
               <button class="link" [disabled]="busy()" (click)="endPlan(c.id)">Confirm cancellation</button>
               <button class="link" (click)="stop.set(false)">Keep membership</button>
             } @else { <button class="link" (click)="stop.set(true)">Stop future charges</button> }
           </article>
         } @empty {
-          @if(!me.pass?.plan && billing.options.length){
+          @if(!me.pass?.plan && !billing.frozen?.length && billing.options.length){
             <p>Choose a billing cycle. Review and approve the mandate in Razorpay. Access starts after a confirmed charge.</p>
             <label><input type="checkbox" style="width:auto" [(ngModel)]="consent" /> I agree to the selected recurring rate for up to 12 monthly, 4 quarterly or 2 annual charges. I can stop future charges here.</label>
             @for(option of billing.options;track option.plan+option.months){

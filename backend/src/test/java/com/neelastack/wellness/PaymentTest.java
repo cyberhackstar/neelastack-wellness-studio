@@ -66,6 +66,8 @@ class PaymentTest {
                     if(!body.contains("\"total_count\":"+expected))yield "{}";
                     yield "{\"plan_id\":\""+plan+"\",\"id\":\"sub_test\",\"short_url\":\"https://rzp.io/rzp/sample\"}";
                 }
+                case "/v1/subscriptions/sub_test","/v1/subscriptions/sub_test/resume" -> "{\"id\":\"sub_test\",\"plan_id\":\"plan_demo\",\"status\":\"active\"}";
+                case "/v1/subscriptions/sub_test/pause" -> "{\"id\":\"sub_test\",\"plan_id\":\"plan_demo\",\"status\":\"paused\"}";
                 case "/v1/subscriptions/sub_test/cancel" -> "{\"id\":\"sub_test\",\"status\":\"cancelled\"}";
                 case "/v1/orders" -> "{\"id\":\"order_TEST1\"}";
                 case "/v1/orders/order_TEST1/payments" -> "{\"items\":["+PAYMENT.replace("captured",paymentStatus)+"]}";
@@ -133,6 +135,38 @@ class PaymentTest {
         assertEquals(1,jdbc.queryForObject(query,Integer.class));
         jdbc.update("INSERT INTO settled_refund(refund_id,payment_id,amount) VALUES('rfnd_1','pay_r1',79900)");
         assertEquals(0,jdbc.queryForObject(query,Integer.class));
+    }
+
+    @Test void packagePricingAndBillingTransitions() throws Exception {
+        assertEquals(999500,ledger.quote(new PaymentController.Quote("personal-coaching","",5)).get("amount"));
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+          ()->ledger.quote(new PaymentController.Quote("personal-coaching","",2)));
+        String body="""
+          {"slug":"personal-coaching","name":"Test","phone":"+919876543210","email":"pack@example.com","consent":true,"units":5,"expected":999500}
+          """;
+        assertEquals(201,post("/api/payments/order",body,null).statusCode());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM free_units",Integer.class));
+        ledger.markPaid("order_TEST1","pay_pack",999500);
+        assertEquals(5,jdbc.queryForObject("SELECT count(*) FROM free_units",Integer.class));
+        jdbc.update("INSERT INTO settled_refund(refund_id,payment_id,amount) VALUES('rfnd_pack','pay_pack',100)");
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM free_units",Integer.class));
+        jdbc.update("INSERT INTO student_session VALUES(?,?,now()+interval '1 hour')",StudentAccess.hash("switch"),"pack@example.com");
+        try{
+            memberships.begin("switch",new Memberships.Choice("Essential",99900,true));
+            org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                ()->memberships.pause("switch","sub_test","pause"));
+            jdbc.update("UPDATE recurring SET state='active'");
+            memberships.pause("switch","sub_test","pause");
+            assertEquals("paused",jdbc.queryForObject("SELECT state FROM recurring",String.class));
+            memberships.pause("switch","sub_test","resume");
+            memberships.change("switch","sub_test",new Memberships.Choice("Essential",275700,true,3));
+            assertEquals("cancelled",jdbc.queryForObject("SELECT state FROM recurring",String.class));
+            assertEquals(3,jdbc.queryForObject("SELECT months FROM plan_choice WHERE email='pack@example.com'",Integer.class));
+        }finally{
+            jdbc.update("DELETE FROM invoice WHERE payment_id='pay_pack'");
+            jdbc.update("DELETE FROM plan_choice WHERE email='pack@example.com'");
+            jdbc.update("DELETE FROM student_session WHERE email='pack@example.com'");
+        }
     }
 
     @Test void quotesAndInvoiceAreServerOwned() throws Exception {

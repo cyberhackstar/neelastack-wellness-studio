@@ -129,6 +129,16 @@ export class Student {
   }
   consent=false;
   stop=signal(false);
+  changeBilling(id:string,action:'pause'|'resume'|'switch',option?:{plan:string;months:number;amount:number}){
+    const text=option?'Stop the current mandate now and save '+option.plan+' at '+this.money(option.amount)+' every '+option.months+' month(s)? Paid access continues until expiry. You must return and approve a new mandate.':
+      action==='pause'?'Pause recurring billing now? Already paid access keeps its original expiry.':'Resume billing now? Razorpay may collect payment immediately.';
+    if(!window.confirm(text))return;
+    return this.run(async()=>{
+      await student('membership/'+id+'/'+action,this.key,option?{...option,consent:true}:{});
+      this.stop.set(false);await this.refresh();
+      this.note.set(option?'Current mandate stopped. Return after expiry to authorise the new plan.':'Billing updated.');
+    });
+  }
   subscribe(plan:string,amount:number,months:number){
     if(!this.consent) return;
     return this.run(async()=>{

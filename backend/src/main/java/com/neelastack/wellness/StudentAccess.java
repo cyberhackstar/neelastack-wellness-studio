@@ -131,7 +131,7 @@ class StudentAccess {
             """);
         db.update("""
             WITH due AS (
-              UPDATE studio_pass SET reminded=true WHERE NOT reminded
+              UPDATE studio_pass SET reminded=true WHERE NOT reminded AND frozen_on IS NULL
               AND until_date BETWEEN (now() AT TIME ZONE 'Asia/Kolkata')::date
               AND (now() AT TIME ZONE 'Asia/Kolkata')::date+3 RETURNING email,plan,until_date
             )

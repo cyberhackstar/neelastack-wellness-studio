@@ -44,6 +44,10 @@ class PaymentReview {
         String receipt=input.requestId().toString();
         String payment=tx.execute(status -> {
             db.queryForList("SELECT order_id FROM payment_order WHERE order_id=? FOR UPDATE",order);
+            if(Boolean.TRUE.equals(db.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM reservation r JOIN practice p ON p.id=r.practice_id
+                WHERE r.credit=? AND r.state='booked' AND NOT p.cancelled AND p.starts+p.minutes*interval '1 minute'>now())
+                """,Boolean.class,order))) throw new ResponseStatusException(CONFLICT);
             var ids=db.queryForList("""
                 INSERT INTO refund_request(receipt,order_id,payment_id,amount,reason,state)
                 SELECT ?,order_id,payment_id,?,?,'unknown' FROM purchase_summary

@@ -32,7 +32,7 @@ public class PaymentController {
             @NotBlank @Size(max = 80) String name,
             @NotNull @Pattern(regexp = "\\+[1-9][0-9 ]{7,16}") String phone,
             @Email @Size(max = 160) String email,
-            String source,String campaign,String coupon,String referrer,Integer expected,
+            String source,String campaign,String coupon,String referrer,Integer expected,Integer units,
             @AssertTrue boolean consent) {}
 
     record VerifyRequest(
@@ -60,12 +60,21 @@ public class PaymentController {
         return razorpay.enabled() ? db.sql("SELECT slug, name, price FROM product ORDER BY slug").query().listOfRows() : List.of();
     }
 
-    record Quote(String slug,String coupon){}
+    record Quote(String slug,String coupon,Integer units){}
+    static int count(String slug,Integer requested) {
+        int n=requested==null?1:requested;
+        if(n!=1 && (!"personal-coaching".equals(slug) || !List.of(5,10,20).contains(n)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        return n;
+    }
     @PostMapping("/api/payments/quote")
     Map<String,Integer> quote(@RequestBody Quote q){
         requireEnabled();
         int price=db.sql("SELECT price FROM product WHERE slug=?").param(q.slug()).query(Integer.class).optional()
             .orElseThrow(()->new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        long subtotal=(long)price*count(q.slug(),q.units());
+        if(subtotal>Integer.MAX_VALUE)throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        price=(int)subtotal;
         if(q.coupon()!=null && !q.coupon().isBlank()){
             int discount=db.sql("SELECT percent FROM studio_offer WHERE code=? AND ends>=(now() AT TIME ZONE 'Asia/Kolkata')::date")
                 .param(q.coupon()).query(Integer.class).optional().orElseThrow(()->new ResponseStatusException(HttpStatus.BAD_REQUEST));
@@ -78,14 +87,17 @@ public class PaymentController {
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, Object> order(@Valid @RequestBody OrderRequest r) {
         requireEnabled();
-        int price=quote(new Quote(r.slug(),r.coupon())).get("amount");
+        int price=quote(new Quote(r.slug(),r.coupon(),r.units())).get("amount");
         if((r.expected()!=null && r.expected()!=price) || (r.coupon()!=null && !r.coupon().isBlank() && r.expected()==null))
             throw new ResponseStatusException(HttpStatus.CONFLICT);
+        int units=count(r.slug(),r.units());
+        if("personal-coaching".equals(r.slug()) && (r.email()==null || r.email().isBlank() || r.expected()==null))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         String orderId = razorpay.createOrder(price);
         if (!orderId.matches("order_[a-zA-Z0-9]{1,30}")) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         String email = r.email() == null || r.email().isBlank() ? null : r.email().strip();
-        db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone,email,source,campaign,coupon,label,referrer) VALUES (?,?,?,?,?,?,?,?,?,(SELECT name FROM product WHERE slug=?),(SELECT code FROM referral WHERE code=? AND email<>lower(?) AND EXISTS(SELECT 1 FROM studio_profile WHERE settings->>'rewards'='yes')))")
-                .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""),email,StudioGrowth.tag(r.source()),StudioGrowth.tag(r.campaign()),r.coupon(),r.slug(),r.referrer(),email)
+        db.sql("INSERT INTO payment_order (order_id, slug, amount, name, phone,email,source,campaign,coupon,units,label,referrer) VALUES (?,?,?,?,?,?,?,?,?,?,(SELECT name || ? FROM product WHERE slug=?),(SELECT code FROM referral WHERE code=? AND email<>lower(?) AND EXISTS(SELECT 1 FROM studio_profile WHERE settings->>'rewards'='yes')))")
+                .params(orderId, r.slug(), price, r.name().strip(), r.phone().replace(" ", ""),email,StudioGrowth.tag(r.source()),StudioGrowth.tag(r.campaign()),r.coupon(),units,units==1?"":" × "+units,r.slug(),r.referrer(),email)
                 .update();
         return Map.of("keyId", razorpay.keyId(), "orderId", orderId, "amount", price);
     }

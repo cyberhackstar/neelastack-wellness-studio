@@ -9,7 +9,7 @@ export interface Session {
 }
 export interface Lesson { favourite?:boolean; seconds?:number; id:number; title:string; slug:string; url:string; name:string; done:boolean }
 export interface Copy { intro:string; bio:string; instagram:string; youtube:string; whatsapp:string }
-export interface Pass { email:string; plan:string; expiry:string }
+export interface Pass { frozen?:string; email:string; plan:string; expiry:string }
 export interface Roster {
   passes:Pass[];
   dates:Session[]; roster:{id:number;event:number;email:string;state:string}[];
@@ -20,6 +20,8 @@ export interface Dashboard {
   referral?:{code:string;conversions:number};
   reminders?:{enabled:boolean;choice:{phone?:string;confirmed?:boolean}};
   billing?:{
+    credits?:number; frozen?:{plan:string;since:string}[];
+    next?:{plan:string;months:number;amount:number}[];
     options:{plan:string;amount:number;months:number}[];
     contracts:{id:string;plan:string;months:number;amount:number;state:string;checkout?:string}[];
     charges:{payment_id:string;plan:string;amount:number;refunded:number;paid_until:string;recorded:string}[];

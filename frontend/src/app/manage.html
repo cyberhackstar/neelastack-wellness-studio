@@ -90,6 +90,16 @@
       </form>
       @for(m of data.passes;track m.email){
         <article>{{ m.email }} · {{ m.plan }} · {{ m.expiry }}
+          @if(live){
+            @if(m.frozen){
+              <span>Frozen since {{m.frozen}}</span>
+              <button class="link" [disabled]="busy()" (click)="edit('pass/resume',m)">Resume pass</button>
+            } @else {
+              <button class="link" [disabled]="busy()" (click)="edit('pass/freeze',m)">Freeze pass</button>
+              <label>Change access<select #newTier [value]="m.plan"><option>Essential</option><option>Signature</option><option>Private</option></select></label>
+              <button class="link" [disabled]="busy()" (click)="edit('pass/change',{email:m.email,plan:newTier.value,expiry:m.expiry})">Update tier</button>
+            }
+          }
           @if(revoke()===m.email){
             <button class="link" (click)="edit('revoke',m);revoke.set('')">Confirm revoke</button>
             <button class="link" (click)="revoke.set('')">Keep</button>

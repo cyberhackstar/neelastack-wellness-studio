@@ -98,6 +98,18 @@ class PracticeTest {
         }
     }
 
+    @Test void manualPassKeepsUnusedDays(){
+        var today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        var pass=new PracticeController.Pass("freeze@example.com","Signature",today.plusDays(5));
+        api.grant(pass);
+        api.freeze(pass,"freeze");
+        assertEquals(0,db.queryForObject("SELECT count(*) FROM current_members WHERE email=?",Integer.class,pass.email()));
+        assertThrows(ResponseStatusException.class,()->api.grant(pass));
+        db.update("UPDATE studio_pass SET frozen_on=frozen_on-3");
+        api.freeze(pass,"resume");
+        assertEquals(today.plusDays(8),db.queryForObject("SELECT expiry FROM current_members WHERE email=?",java.time.LocalDate.class,pass.email()));
+        assertThrows(ResponseStatusException.class,()->api.freeze(pass,"resume"));
+    }
     @Test void prepaidCreditsAreSingleUseAndReleasedOnCancellation() {
         String email="buyer@example.com";
         db.update("insert into student_session values (?,?,now()+interval '1 hour')",StudentAccess.hash("buyer"),email);
