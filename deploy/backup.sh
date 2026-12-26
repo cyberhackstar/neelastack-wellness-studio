@@ -25,6 +25,8 @@ docker exec "$db" pg_dump -U wellness -Fc wellness > "$tmp/studio.dump"
 docker exec -i "$db" pg_restore --list < "$tmp/studio.dump" > /dev/null
 tar -C "$media" -czf "$tmp/media.tar.gz" .
 tar -tzf "$tmp/media.tar.gz" > /dev/null
-(cd "$tmp" && sha256sum studio.dump media.tar.gz > SHA256SUMS)
+docker exec "$backend" tar --exclude='*.part' -C /uploads -czf - . > "$tmp/uploads.tar.gz"
+tar -tzf "$tmp/uploads.tar.gz" > /dev/null
+(cd "$tmp" && sha256sum studio.dump media.tar.gz uploads.tar.gz > SHA256SUMS)
 mv -T "$tmp" "$target/$(date -u +%Y%m%dT%H%M%SZ)"
 echo "Backup complete for $project"

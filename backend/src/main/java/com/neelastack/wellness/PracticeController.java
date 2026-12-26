@@ -87,11 +87,13 @@ class PracticeController {
                 JOIN product p ON o.slug=p.slug WHERE lower(o.email)=? ORDER BY o.created_at DESC
                 """,email),
             "lessons",db.queryForList("""
-                SELECT l.*,p.name,c.lesson_id IS NOT NULL AS done FROM lesson l JOIN product p ON p.slug=l.slug
+                SELECT l.*,p.name,c.lesson_id IS NOT NULL AS done,
+                  coalesce(st.favourite,false) AS favourite,coalesce(st.position_seconds,0) AS seconds FROM lesson l JOIN product p ON p.slug=l.slug
+                LEFT JOIN lesson_state st ON st.lesson_id=l.id AND st.email=?
                 LEFT JOIN completion c ON c.lesson_id=l.id AND c.email=?
                 WHERE EXISTS (SELECT 1 FROM lesson_access o WHERE o.slug=l.slug AND o.email=?)
                 ORDER BY l.slug,l.id
-                """,email,email));
+                """,email,email,email));
     }
 
     private void notice(long id,String email,String subject) {
@@ -200,6 +202,24 @@ class PracticeController {
     @DeleteMapping("/admin/lesson/{id}")
     @ResponseStatus(NO_CONTENT)
     void remove(@PathVariable long id) { db.update("DELETE FROM lesson WHERE id=?",id); }
+
+    record Progress(Boolean favourite,Integer seconds){}
+    @PutMapping("/student/lessons/{id}")
+    @ResponseStatus(NO_CONTENT)
+    void progress(@RequestHeader("X-Student") String key,@PathVariable long id,@RequestBody Progress input){
+        String email=access.student(key);
+        Integer seconds=input.seconds();
+        if((input.favourite()==null && seconds==null) || (seconds!=null && (seconds<0 || seconds>86400)))
+            throw new ResponseStatusException(BAD_REQUEST);
+        if(db.update("""
+          INSERT INTO lesson_state(email,lesson_id,favourite,position_seconds)
+          SELECT ?,l.id,coalesce(?::boolean,false),coalesce(?::int,0) FROM lesson l
+          WHERE l.id=? AND EXISTS(SELECT 1 FROM lesson_access a WHERE a.slug=l.slug AND a.email=?)
+          ON CONFLICT(email,lesson_id) DO UPDATE SET updated=now(),
+            favourite=coalesce(?::boolean,lesson_state.favourite),position_seconds=coalesce(?::int,lesson_state.position_seconds)
+          """,email,input.favourite(),seconds,id,email,input.favourite(),seconds)==0)
+            throw new ResponseStatusException(NOT_FOUND);
+    }
 
     @PostMapping("/student/complete/{id}")
     @ResponseStatus(NO_CONTENT)

@@ -1,6 +1,13 @@
 <section class="practice">
 <h2>Make it yours</h2>
 <p>Changes apply to this studio only. Edit the introduction, biography and social links in Live studio.</p>
+<div class="theme-row" role="group" aria-label="Studio themes">
+@for(t of themes;track t[0]){
+  <button type="button" (click)="apply(t)" [attr.aria-pressed]="active(t)">
+    <span [style.background]="t[3]" [style.color]="t[1]">Aa<i [style.background]="t[2]"></i><i [style.background]="t[4]"></i></span>{{t[0]}}
+  </button>
+}
+</div>
 <div class="studio-preview" [style.background]="fields['ivory']" [style.color]="fields['forest']">
   <small>{{fields['name']}} · {{fields['instructor']}}</small>
   <h2>{{fields['headline']}} <em [style.color]="fields['terra']">{{fields['emphasis']}}</em></h2>
@@ -14,9 +21,18 @@
       <label>{{item[1]}}
       @if(item[2]==='textarea'){
         <textarea rows="5" [name]="item[0]" [(ngModel)]="fields[item[0]]" maxlength="4000"></textarea>
+      } @else if(item[2]==='url'){
+        <input type="text" placeholder="Paste HTTPS URL or choose a photo" [name]="item[0]" [(ngModel)]="fields[item[0]]">
       } @else {
         <input [attr.name]="item[0]" [type]="item[2]||'text'" [name]="item[0]" [(ngModel)]="fields[item[0]]" [required]="item[2]!=='url'" [attr.min]="item[2]==='number'?10:null" [attr.max]="item[2]==='number'?(item[0]==='minutes'?180:999999):null">
       }</label>
+      @if(item[2]==='url'){
+        <div class="asset-field">
+          @if(fields[item[0]]?.startsWith('/api/photos/')){<img [src]="fields[item[0]]" alt="Selected photo">}
+          <button type="button" class="link" (click)="target.set(target()===item[0]?'':item[0])">{{target()===item[0]?'Close library':'Choose or upload'}} · {{item[1]}}</button>
+          @if(target()===item[0]){<studio-library [image]="true" (selected)="selectPhoto($event)" />}
+        </div>
+      }
     }
     </div>
   </details>

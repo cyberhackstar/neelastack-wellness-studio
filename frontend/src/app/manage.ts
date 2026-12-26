@@ -1,3 +1,4 @@
+import {Library} from './library';
 import { PROGRAMMES } from './brand';
 import { Component, signal, afterNextRender } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -6,7 +7,7 @@ import { environment } from '../environments/environment';
 import { Block, Roster, Session, when, future, content, defaults, saveCopy, listDates } from './practice';
 
 @Component({
-  selector:'app-manage',imports:[FormsModule],templateUrl:'./manage.html'
+  selector:'app-manage',imports:[Library,FormsModule],templateUrl:'./manage.html'
 })
 export class Manage {
   courses=PROGRAMMES.filter(p=>['move-with-ease','yoga-foundations','mindful-reset'].includes(p.slug));

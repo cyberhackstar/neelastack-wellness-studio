@@ -54,16 +54,23 @@
     } @empty { <p>No other dates are available. <a class="link" routerLink="/" fragment="classes">See the weekly timetable</a></p> }
     <h2>My lessons</h2>
     @if (me.lessons.length) { <p>{{ done() }} of {{ me.lessons.length }} completed</p> }
+    @if(live && me.lessons.length){
+      <button class="link" [attr.aria-pressed]="savedOnly()" (click)="savedOnly.set(!savedOnly())">{{savedOnly()?'All lessons':'Favourites'}}</button>
+      @if(savedOnly() && !hasSaved()){<p>Save a lesson to find it here.</p>}
+    }
     @for (l of me.lessons; track l.id) {
-      <article><div><small>{{ l.name }}</small><h3>{{ l.title }}</h3></div>
+      @if(!savedOnly() || l.favourite){
+      <article><div><small>{{ l.name }}</small><h3>{{ l.title }}</h3>
+        @if(live){<button class="link" [disabled]="busy()" [attr.aria-pressed]="!!l.favourite" (click)="favourite(l.id,!l.favourite)">{{l.favourite?'Remove favourite':'Save favourite'}}</button>}</div>
         <div class="tools">@if(l.url.startsWith('private:')){
           @if(playing()===l.id){
-            <video controls playsinline preload="metadata" style="max-width:100%;width:36rem" [src]="'/api/media/'+l.id" (error)="note.set('Playback unavailable. Reopen the lesson or contact the studio.')"></video>
-            <button class="link" (click)="playing.set(0)">Close video</button>
-          } @else { <button class="link" (click)="play(l.id)" [disabled]="busy()">Play private video</button> }
+            <video #player (loadedmetadata)="resume(player,l.seconds)" (timeupdate)="remember(l.id,player)" (pause)="remember(l.id,player,true)" (ended)="remember(l.id,player,true)" controls playsinline preload="metadata" style="max-width:100%;width:36rem" [src]="'/api/media/'+l.id" (error)="note.set('Playback unavailable. Reopen the lesson or contact the studio.')"></video>
+            <button class="link" (click)="remember(l.id,player,true);playing.set(0)">Close video</button>
+          } @else { <button class="link" (click)="play(l.id)" [disabled]="busy()">{{l.seconds?'Resume video':'Play private video'}}</button> }
         } @else {<a class="link" [href]="l.url" target="_blank" rel="noreferrer">Watch lesson</a>}
         @if (l.done) { <span>Completed</span> } @else { <button class="btn" [disabled]="busy()" (click)="complete(l.id)">Mark complete</button> }</div>
       </article>
+      }
     } @empty { <p>Published lessons appear here after payment. <a class="link" routerLink="/" fragment="programmes">Explore programmes</a></p> }
     @for(course of certificates();track course.slug){
       <button class="link" (click)="print(course.name)">Print completion certificate · {{ course.name }}</button>

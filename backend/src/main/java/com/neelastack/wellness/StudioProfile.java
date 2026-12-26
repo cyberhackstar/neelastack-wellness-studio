@@ -11,6 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @RestController
 class StudioProfile {
+    @org.springframework.beans.factory.annotation.Value("${PUBLIC_SITE_URL:}") private String origin;
     private final JdbcTemplate db;
     private final JsonMapper json;
     StudioProfile(JdbcTemplate db, JsonMapper json){ this.db=db; this.json=json; }
@@ -23,7 +24,7 @@ class StudioProfile {
     static final List<String> programmes=List.of("morning-ritual","move-with-ease","mindful-reset","personal-coaching","yoga-foundations","everyday-wellness");
     private static boolean valid(String key,String value){
         if(value==null || value.isBlank() || value.indexOf(0)>=0) return false;
-        if(key.matches("forest|ivory|terra")) return value.matches("#[0-9A-Fa-f]{6}");
+        if(key.matches("forest|ivory|terra|ink|sage|sand")) return value.matches("#[0-9A-Fa-f]{6}");
         if(key.matches("privacy|terms|refunds|wellness")) return value.length()<=4000;
         if(key.equals("published") || key.equals("rewards")) return value.equals("yes");
         if(key.equals("start")){
@@ -46,7 +47,7 @@ class StudioProfile {
             if(key.startsWith("summary_")) return value.length()<=300;
         }
         return key.matches("logo|hero|heroSmall|portrait|challenge|finale|photo_.+") &&
-            value.length()<=500 && value.matches("https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./?%&=+-]+");
+            value.length()<=500 && (value.matches("https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./?%&=+-]+") || value.matches("/api/photos/studio_[a-f0-9-]{36}[.](png|jpeg)"));
     }
     @PutMapping("/api/admin/profile")
     @Transactional
@@ -72,6 +73,7 @@ class StudioProfile {
         String title=org.springframework.web.util.HtmlUtils.htmlEscape(f.getOrDefault("title_"+programme,f.getOrDefault("instructor","Anaya Mehra"))+" · "+name);
         String desc=org.springframework.web.util.HtmlUtils.htmlEscape(f.getOrDefault("summary_"+programme,f.getOrDefault("tagline","Guided yoga and mindfulness")));
         String image=org.springframework.web.util.HtmlUtils.htmlEscape(f.getOrDefault("photo_"+programme,f.getOrDefault("hero","/photos/hero.webp")));
+        if(image.startsWith("/"))image=org.springframework.web.util.HtmlUtils.htmlEscape(origin)+image;
         String schema=json.writeValueAsString(Map.of("@context","https://schema.org","@type","WebSite","name",name))
             .replace("<","\\u003c");
         return """

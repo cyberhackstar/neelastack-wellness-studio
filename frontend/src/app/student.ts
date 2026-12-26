@@ -28,6 +28,29 @@ export class Student {
   local=false;
   upcoming=computed(()=>this.data()?.bookings.filter(s=>!s.cancelled && Date.parse(s.starts)+s.minutes*60000>this.clock())??[]);
   history=computed(()=>this.data()?.bookings.filter(s=>!this.upcoming().includes(s))??[]);
+  savedOnly=signal(false);
+  hasSaved=computed(()=>this.data()?.lessons.some(l=>l.favourite));
+  private progressQueue=Promise.resolve();
+  private lastSave=0;
+  async updateLesson(id:number,change:{seconds?:number;favourite?:boolean}){
+    const key=this.key;
+    const response=await fetch('/api/student/lessons/'+id,{method:'PUT',headers:{'Content-Type':'application/json','X-Student':key},body:JSON.stringify(change),keepalive:true});
+    if(!response.ok)throw new ApiError(response.status);
+    if(key===this.key)this.data.update(d=>d?{...d,lessons:d.lessons.map(l=>l.id===id?{...l,...change}:l)}:null);
+  }
+  favourite(id:number,value:boolean){return this.run(()=>this.updateLesson(id,{favourite:value}));}
+  resume(video:HTMLVideoElement,seconds=0){
+    this.lastSave=Date.now();
+    if(seconds>0 && seconds<video.duration-1) video.currentTime=seconds;
+  }
+  remember(id:number,video:HTMLVideoElement,force=false){
+    if(!this.key || !this.live || !Number.isFinite(video.duration) || (!force && Date.now()-this.lastSave<15000))return;
+    this.lastSave=Date.now();
+    const key=this.key,seconds=video.ended?0:Math.floor(video.currentTime);
+    this.progressQueue=this.progressQueue.then(async()=>{
+      if(key===this.key)await this.updateLesson(id,{seconds});
+    }).catch(()=>{if(key===this.key)this.note.set('Playback position could not be saved.');});
+  }
   playing=signal(0);
   play(id:number){return this.run(async()=>{
     this.playing.set(0);
@@ -132,7 +155,7 @@ export class Student {
     await this.refresh();
   }); }
   private clear(){
-    this.key=''; sessionStorage.removeItem('studio-session'); this.consent=false; this.stop.set(false); this.data.set(null); this.playing.set(0);
+    this.savedOnly.set(false);this.key=''; sessionStorage.removeItem('studio-session'); this.consent=false; this.stop.set(false); this.data.set(null); this.playing.set(0);
     this.requested.set(false); this.email=''; this.code=''; this.moving.set(undefined); this.cancelling.set(0);
   }
   logout(){return this.run(async()=>{

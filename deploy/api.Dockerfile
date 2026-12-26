@@ -12,5 +12,6 @@ FROM ${JAR_STAGE} AS packaged
 
 FROM eclipse-temurin:21-jre
 COPY --from=packaged /app/target/wellness.jar /app.jar
+RUN mkdir -p /uploads && chown 10001:10001 /uploads
 USER 10001
 ENTRYPOINT ["java", "-jar", "/app.jar"]

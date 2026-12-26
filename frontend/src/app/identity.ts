@@ -12,7 +12,7 @@ export async function configure(){
     if(f[k]) BRAND[k]=f[k];
   BRAND.firstName=BRAND.instructor.trim().split(/\s+/)[0];
   BRAND.demo=f['published']!=='yes';
-  for(const k of ['forest','terra','ivory']) if(f[k]) document.documentElement.style.setProperty('--'+k,f[k]);
+  for(const k of ['forest','terra','ivory','sage','sand','ink']) if(f[k]) document.documentElement.style.setProperty('--'+k,f[k]);
   if(f['terra']) document.documentElement.style.setProperty('--terra-ink',f['terra']);
   for(const k of Object.keys(BRAND.photos) as (keyof typeof BRAND.photos)[])
     if(f[k]) BRAND.photos[k]=f[k];

@@ -17,6 +17,7 @@ class PrivateMedia {
     private final StudentAccess access;
     private final JdbcTemplate db;
     private final Path root;
+    @Value("${UPLOAD_ROOT:/uploads}") private String uploads;
     PrivateMedia(StudentAccess access,JdbcTemplate db,@Value("${MEDIA_ROOT:/media}") String path) {
         this.access=access;
         this.db=db;
@@ -46,10 +47,11 @@ class PrivateMedia {
             WHERE t.digest=? AND l.id=? AND t.expires>now() AND s.expires>now() AND l.url LIKE 'private:%'
             """,String.class,StudentAccess.hash(token),id).stream().findFirst()
             .orElseThrow(()->new ResponseStatusException(NOT_FOUND));
-        if(!name.matches("[A-Za-z0-9_-]{1,120}[.]mp4") || !Files.isRegularFile(root.resolve(name),LinkOption.NOFOLLOW_LINKS))
+        Path source=name.matches("studio_[a-f0-9-]{36}[.]mp4")?Path.of(uploads):root;
+        if(!name.matches("[A-Za-z0-9_-]{1,120}[.]mp4") || !Files.isRegularFile(source.resolve(name),LinkOption.NOFOLLOW_LINKS))
             throw new ResponseStatusException(NOT_FOUND);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("video/mp4"))
-            .body(new FileSystemResource(root.resolve(name)));
+            .body(new FileSystemResource(source.resolve(name)));
     }
 
     @Scheduled(fixedDelay=3600000)

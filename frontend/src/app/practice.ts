@@ -7,7 +7,7 @@ export interface Session {
   id:number; title:string; starts:string; minutes:number; capacity:number; available:number;
   waiting:number; cancelled:boolean; meeting?:string; state?:string;
 }
-export interface Lesson { id:number; title:string; slug:string; url:string; name:string; done:boolean }
+export interface Lesson { favourite?:boolean; seconds?:number; id:number; title:string; slug:string; url:string; name:string; done:boolean }
 export interface Copy { intro:string; bio:string; instagram:string; youtube:string; whatsapp:string }
 export interface Pass { email:string; plan:string; expiry:string }
 export interface Roster {

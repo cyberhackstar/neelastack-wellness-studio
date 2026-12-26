@@ -37,10 +37,10 @@ export function setLogin(user: string, password: string) {
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
   if (!environment.live) return demo(method, path, body) as T;
   const headers: Record<string, string> = {};
-  if (body) headers['Content-Type'] = 'application/json';
+  if (body) headers['Content-Type'] = body instanceof Blob ? 'application/octet-stream' : 'application/json';
   if (authorization && path.startsWith('/api/admin')) headers['Authorization'] = authorization;
   if(token && path.startsWith('/api/admin')) headers['X-Studio']=token;
-  const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(path, { method, headers, body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined });
   if (!res.ok) throw new ApiError(res.status);
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

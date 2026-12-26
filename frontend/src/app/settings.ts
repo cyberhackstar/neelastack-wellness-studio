@@ -1,10 +1,11 @@
+import {Library} from './library';
 import {Component,signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {identity,Profile} from './identity';
 import {BRAND,PROGRAMMES,PLANS} from './brand';
 import {api,ApiError} from './api';
 
-@Component({selector:'studio-settings',imports:[FormsModule],templateUrl:'./settings.html'})
+@Component({selector:'studio-settings',imports:[Library,FormsModule],templateUrl:'./settings.html'})
 export class Settings {
   offer={code:'',percent:10,ends:''};
   stats=signal<{offers:{code:string;percent:number;ends:string}[];campaigns:{source:string;campaign:string;hits:number;orders:number;paid:number;net:number}[]}|null>(null);
@@ -26,18 +27,30 @@ export class Settings {
   fields:Record<string,string>={
     name:BRAND.name,fullName:BRAND.fullName,instructor:BRAND.instructor,tagline:BRAND.tagline,
     languages:BRAND.languages,headline:BRAND.headline,emphasis:BRAND.emphasis,
-    forest:'#263f35',terra:'#8f5238',ivory:'#faf8f3',start:BRAND.challenge.start,minutes:String(BRAND.challenge.minutes),
+    sage:'#cedacb',sand:'#ede3d5',ink:'#292d29',forest:'#263f35',terra:'#8f5238',ivory:'#faf8f3',start:BRAND.challenge.start,minutes:String(BRAND.challenge.minutes),
     am:'07:00',pm:'18:30',...identity.fields
   };
+  target=signal('');
+  selectPhoto(path:string){this.fields[this.target()]=path;this.target.set('');}
+  themes=[
+    ['AĀRA','#263f35','#8f5238','#faf8f3','#cedacb','#ede3d5','#292d29'],
+    ['Sandstone','#55392b','#924527','#fff9ef','#f3dfc7','#f4eada','#3c3028'],
+    ['Serenity','#493960','#734783','#faf8ff','#e7e0f5','#f1eaf7','#32293e'],
+    ['Botanical','#164734','#426330','#f6faef','#d6e8c9','#e9efd8','#20372c'],
+    ['Midnight','#f2d39a','#efb780','#171a20','#27333a','#242730','#f7f1e6']
+  ];
+  palette=['forest','terra','ivory','sage','sand','ink'];
+  apply(t:string[]){this.palette.forEach((k,i)=>this.fields[k]=t[i+1]);}
+  active(t:string[]){return this.palette.every((k,i)=>this.fields[k]===t[i+1]);}
   rewards=this.fields['rewards']==='yes';
   published=this.fields['published']==='yes';
   sections=[
     {name:'Studio identity',inputs:[['name','Wordmark'],['fullName','Studio name'],['instructor','Instructor name'],['tagline','Tagline'],['languages','Teaching languages'],['headline','Headline'],['emphasis','Italic line']]},
-    {name:'Palette',inputs:[['forest','Primary','color'],['terra','Accent','color'],['ivory','Background','color']]},
-    {name:'Photography and logo',inputs:['logo','hero','heroSmall','portrait','challenge','finale'].map((k,i)=>[k,['Logo','Hero','Mobile hero','Instructor portrait','Challenge','Closing portrait'][i]+' HTTPS URL','url'])},
+    {name:'Palette',inputs:[['forest','Primary','color'],['terra','Accent','color'],['ivory','Background','color'],['sage','Highlight','color'],['sand','Secondary','color'],['ink','Body text','color']]},
+    {name:'Photography and logo',inputs:['logo','hero','heroSmall','portrait','challenge','finale'].map((k,i)=>[k,['Logo','Hero','Mobile hero','Instructor portrait','Challenge','Closing portrait'][i]+' image','url'])},
     {name:'Challenge schedule · IST',inputs:[['start','Start date','date'],['minutes','Duration in minutes','number'],['am','First batch','time'],['pm','Second batch','time']]},
     ...PLANS.map(p=>({name:p.name+' membership',inputs:[['monthly_'+p.name,'Monthly price in rupees','number'],['features_'+p.name,'Benefits · one per line','textarea']]})),
-    ...PROGRAMMES.map(p=>({name:p.name,inputs:[['title_'+p.slug,'Programme title'],['price_'+p.slug,'Price in rupees','number'],['summary_'+p.slug,'Summary','textarea'],['photo_'+p.slug,'Photo HTTPS URL','url'],...['level','duration','format','language','schedule','unit','equipment','suits','learn','curriculum'].map(k=>[k+'_'+p.slug,k+(['learn','curriculum'].includes(k)?' · one per line':''),'textarea'])]})),
+    ...PROGRAMMES.map(p=>({name:p.name,inputs:[['title_'+p.slug,'Programme title'],['price_'+p.slug,'Price in rupees','number'],['summary_'+p.slug,'Summary','textarea'],['photo_'+p.slug,'Programme image','url'],...['level','duration','format','language','schedule','unit','equipment','suits','learn','curriculum'].map(k=>[k+'_'+p.slug,k+(['learn','curriculum'].includes(k)?' · one per line':''),'textarea'])]})),
     {name:'Policies',inputs:['privacy','terms','refunds','wellness'].map(k=>[k,k+' policy','textarea'])}
   ];
   constructor(){
