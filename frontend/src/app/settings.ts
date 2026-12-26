@@ -5,9 +5,13 @@ import {identity,Profile} from './identity';
 import {BRAND,PROGRAMMES,PLANS} from './brand';
 import {api,ApiError} from './api';
 
+interface Promotion {
+  tag:string;headline:string;caption:string;destination:string;coupon:string|null;
+  starts:string;ends:string;published:boolean;live?:boolean;
+}
 @Component({selector:'studio-settings',imports:[Library,FormsModule],templateUrl:'./settings.html'})
 export class Settings {
-  delivery=signal<{ready:boolean;options:{challenge:boolean;recovery:boolean};stats:{due:number;sent:number;uncertain:number}}|null>(null);
+  delivery=signal<{ready:boolean;options:{challenge:boolean;recovery:boolean;interest:boolean};stats:{due:number;sent:number;uncertain:number}}|null>(null);
   deliveryNote=signal('');
   async deliverySettings(save=false){
     try{
@@ -17,8 +21,40 @@ export class Settings {
     }catch{this.deliveryNote.set('Could not load or save preferences. Check email and site configuration.');}
   }
   offer={code:'',percent:10,starts:'',ends:''};
-  stats=signal<{offers:{code:string;percent:number;starts:string|null;ends:string}[];campaigns:{source:string;campaign:string;hits:number;orders:number;paid:number;net:number}[]}|null>(null);
+  programmes=PROGRAMMES;
+  fresh():Promotion{return {tag:'',headline:'',caption:'',destination:'challenge',coupon:null,starts:'',ends:'',published:false};}
+  promo=this.fresh();
+  editing=false;
+  marketing=signal('');
+  saving=signal(false);
+  editPromo(p?:Promotion){
+    this.editing=!!p;this.promo=p?{...p}:this.fresh();this.marketing.set('');
+  }
+  link(tag:string){return location.origin+'/link-in-bio/?utm_source=instagram&utm_campaign='+encodeURIComponent(tag);}
+  async copyLink(tag:string){
+    try{await navigator.clipboard.writeText(this.link(tag));this.marketing.set('Campaign link copied.');}
+    catch{this.marketing.set('Select the link and copy it manually.');}
+  }
+  async updateMarketing(promo?:Promotion){
+    if(this.saving())return;
+    if(promo && !this.editing && this.stats()?.promotions.some(p=>p.tag===promo.tag)){
+      this.marketing.set('That campaign already exists. Choose Edit to update it.');return;
+    }
+    this.saving.set(true);
+    try{
+      if(promo){
+        const {live,...body}=promo;
+        await api('PUT','/api/admin/promotions',body);
+        this.editPromo();
+      }else await api('PUT','/api/admin/reward-target/'+this.stats()?.target);
+      this.stats.set(await api('GET','/api/admin/growth'));
+      this.marketing.set(promo?'Campaign saved.':'Reward target saved.');
+    }catch{this.marketing.set('Could not save. Check the target, dates and coupon validity for the entire campaign.');}
+    finally{this.saving.set(false);}
+  }
+  stats=signal<{promotions:Promotion[];target:number;earned:number;offers:{code:string;uses:number;percent:number;starts:string|null;ends:string}[];campaigns:{source:string;campaign:string;hits:number;registrations:number;orders:number;paid:number;net:number}[]}|null>(null);
   async growth(method='GET',code=''){
+    if(method==='DELETE' && !confirm('Disable the coupon and remove all campaigns using it?'))return;
     try{
       if(method!=='GET') await api(method,'/api/admin/offer'+code,method==='POST'?{...this.offer,starts:this.offer.starts||null}:undefined);
       this.stats.set(await api('GET','/api/admin/growth'));

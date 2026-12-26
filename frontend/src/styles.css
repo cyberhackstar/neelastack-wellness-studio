@@ -318,3 +318,8 @@ html[data-night=true] :is(input,select,textarea) { background:#1b2923;color:var(
 .routine .practice-day {display:grid;grid-template-columns:5rem 1fr;padding-block:.4rem}
 .routine [role=timer]{font:3rem var(--serif);margin-top:1rem;font-variant-numeric:tabular-nums}
 .routine .awards {color:var(--terra-ink);margin-bottom:.75rem}
+
+.bio-offer {background:var(--sage);border-radius:1rem;padding:1.4rem;overflow-wrap:anywhere}
+.bio-offer h2 {font-size:2rem;margin:.4rem 0}
+.bio-offer p {margin-bottom:.7rem}
+.bio-offer .btn {width:100%}

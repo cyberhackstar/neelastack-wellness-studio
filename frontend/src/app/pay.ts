@@ -85,6 +85,11 @@ export class Pay {
         if(this.live)void api<{recovery:boolean}>('GET','/api/followups').then(o=>this.reminder.set(o.recovery)).catch(()=>{});
         const all = await api<Product[]>('GET', '/api/products');
         this.product.set(all.find((p) => p.slug === this.slug()) ?? null);
+        const coupon=new URLSearchParams(location.search).get('coupon');
+        if(this.live && coupon && /^[A-Z0-9]{3,20}$/.test(coupon) && this.product()){
+          this.form.controls.coupon.setValue(coupon);
+          await this.apply();
+        }
       } catch { /* The enquiry button on the page still works. */ }
     });
   }
@@ -97,7 +102,7 @@ export class Pay {
       const units=this.form.controls.units.value;
       const quote=await api<{amount:number}>('POST','/api/payments/quote',{slug:this.slug(),coupon,units});
       if(this.form.controls.units.value!==units)return;
-      if(this.form.controls.coupon.value.trim().toUpperCase()===coupon)this.quoted.set(quote.amount);
+      if(this.form.controls.units.value===units && this.form.controls.coupon.value.trim().toUpperCase()===coupon)this.quoted.set(quote.amount);
     }catch{this.error.set('Code unavailable or expired.');}finally{this.busy.set(false);}
   }
   protected async pay() {

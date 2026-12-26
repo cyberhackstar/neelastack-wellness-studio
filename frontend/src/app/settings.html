@@ -37,7 +37,7 @@
     </div>
   </details>
 }
-<label><input type="checkbox" style="width:auto" name="rewards" [(ngModel)]="rewards"> Offer the introductory course while a student has three distinct referred buyers with fully paid, unrefunded orders. Turning this off ends referral access.</label>
+<label><input type="checkbox" style="width:auto" name="rewards" [(ngModel)]="rewards"> Offer the introductory course when a student reaches the referral target below through distinct referred buyers with fully paid, unrefunded orders. Turning this off ends referral access.</label>
 <label><input type="checkbox" style="width:auto" name="published" [(ngModel)]="published"> Remove demo notices and sample testimonials. Requires approved hero, portrait and four policies. Review all other media and content first.</label>
 <p>Saving updates public prices for new orders. Match new membership rates to the configured Razorpay plans before saving. Existing purchases keep their original amount.</p>
 <button class="btn" [disabled]="busy()">Publish settings</button>
@@ -50,11 +50,42 @@
   @if(!d.ready){<p>Configure an HTTPS site address and outgoing mail before enabling.</p>}
   <label><input style="width:auto" type="checkbox" [(ngModel)]="d.options.recovery" [disabled]="!d.ready && !d.options.recovery"> One unfinished checkout reminder after two hours</label>
   <label><input style="width:auto" type="checkbox" [(ngModel)]="d.options.challenge" [disabled]="!d.ready && !d.options.challenge"> One membership invitation 14 days after challenge start or registration, whichever is later</label>
+  <label><input style="width:auto" type="checkbox" [(ngModel)]="d.options.interest" [disabled]="!d.ready && !d.options.interest"> One email after 24 hours for unanswered programme enquiries with permission</label>
   <button class="btn" (click)="deliverySettings(true)">Save follow-up settings</button>
   <p>{{d.stats.due}} due for review · {{d.stats.sent}} sent to mail server · {{d.stats.uncertain}} uncertain</p>
 }
 <p role="status">{{deliveryNote()}}</p></details>
 @if(stats(); as data){
+<details><summary>Instagram campaigns and referral rewards</summary>
+<p>Publish a scheduled card on your link-in-bio page. Its share link puts that card first.</p>
+<form (ngSubmit)="updateMarketing(promo)" ngNativeValidate>
+<label>Campaign tag<input name="tag" required [readonly]="editing" pattern="[a-z0-9_\-]{2,48}" placeholder="morning_flow" [(ngModel)]="promo.tag"></label>
+<label>Card headline<input name="headline" required maxlength="70" [(ngModel)]="promo.headline"></label>
+<label>Short caption<textarea name="caption" maxlength="180" [(ngModel)]="promo.caption"></textarea></label>
+<label>Destination<select name="destination" [(ngModel)]="promo.destination" (ngModelChange)="promo.coupon=null">
+<option value="challenge">Free challenge</option>
+@for(item of programmes;track item.slug){<option [value]="item.slug">{{item.name}}</option>}
+</select></label>
+@if(promo.destination!=='challenge'){
+<label>Coupon<select name="coupon" [(ngModel)]="promo.coupon"><option [ngValue]="null">No discount</option>
+@for(o of data.offers;track o.code){<option [value]="o.code">{{o.code}} · {{o.percent}}% through {{o.ends}}</option>}
+</select></label>}
+<label>First day in India<input required type="date" name="from" [(ngModel)]="promo.starts"></label>
+<label>Last day in India<input required type="date" name="until" [min]="promo.starts" [(ngModel)]="promo.ends"></label>
+<label><input type="checkbox" style="width:auto" name="published" [(ngModel)]="promo.published"> Publish during these dates</label>
+<button class="btn" [disabled]="saving()">Save campaign</button>
+@if(editing){<button type="button" class="link" (click)="editPromo()">Cancel editing</button>}
+</form>
+@for(item of data.promotions;track item.tag){
+<article><div><strong>{{item.headline}}</strong><p>{{item.live?'Live':item.published?'Outside active dates':'Draft'}} · {{item.starts}} – {{item.ends}}</p>
+<label>Instagram link<input readonly [value]="link(item.tag)" (click)="$any($event.target).select()"></label></div>
+<div class="tools"><button class="link" (click)="editPromo(item)">Edit campaign</button><button class="link" (click)="copyLink(item.tag)">Copy link</button></div></article>
+}
+<form (ngSubmit)="updateMarketing()" ngNativeValidate>
+<label>Distinct buyers needed for referral access<input type="number" name="target" min="1" max="20" required [(ngModel)]="data.target"></label>
+<p>{{data.earned}} students meet the saved target. Changing it immediately recalculates access when rewards are enabled.</p>
+<button class="btn" [disabled]="saving()">Save reward target</button>
+</form><p role="status">{{marketing()}}</p></details>
 <details><summary>Discounts and campaign performance</summary>
 <form (ngSubmit)="growth('POST')" ngNativeValidate>
 <label>Reusable code · all one-time purchases<input name="coupon" required pattern="[A-Z0-9]{3,20}" [(ngModel)]="offer.code"></label>
@@ -62,11 +93,12 @@
 <label>Starts (India) · blank for immediate use<input type="date" name="starts" [(ngModel)]="offer.starts"></label>
 <label>Valid through (India)<input type="date" required name="ends" [(ngModel)]="offer.ends"></label>
 <button class="btn">Save offer</button></form>
-@for(o of data.offers;track o.code){<p>{{o.code}} · {{o.percent}}% · {{o.starts || "Immediate"}} through {{o.ends}} <button class="link" (click)="growth('DELETE','/'+o.code)">Disable</button></p>}
+@for(o of data.offers;track o.code){<p>{{o.code}} · {{o.percent}}% · {{o.uses}} paid uses · {{o.starts || "Immediate"}} through {{o.ends}} <button class="link" (click)="growth('DELETE','/'+o.code)">Disable</button></p>}
 <h3>Last 30 days · One-time checkout</h3>
-<p>Tag a bio link with ?utm_source=instagram&amp;utm_campaign=morning</p>
+<h3>Last 30 days</h3><p>Visits count tagged arrivals. Registrations include challenges and enquiries. Paid orders include partial refunds. Totals use one-time orders only.</p>
+<button class="link" (click)="growth()">Refresh results</button>
 @for(c of data.campaigns;track $index){
-  <article><strong>{{c.source}} · {{c.campaign}}</strong><span>{{c.hits}} visits · {{c.orders}} orders · {{c.paid}} paid · {{c.orders?(100*c.paid/c.orders).toFixed(1):0}}% checkout conversion · ₹{{(c.net/100).toFixed(2)}} after refunds</span></article>
+  <article><strong>{{c.source}} · {{c.campaign}}</strong><span>{{c.hits}} visits · {{c.registrations}} registrations · {{c.orders}} orders · {{c.paid}} paid · {{c.orders?(100*c.paid/c.orders).toFixed(1):0}}% checkout conversion · ₹{{(c.net/100).toFixed(2)}} after refunds</span></article>
 }
 </details>}
 <details><summary>Team access</summary>

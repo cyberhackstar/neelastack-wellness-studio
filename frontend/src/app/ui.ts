@@ -89,8 +89,8 @@ export class Registration {
               </label>
             }
             <label class="check"><input type="checkbox" formControlName="consent" /> I agree to be contacted about this registration.</label>
-            @if(isChallenge() && challengeReminder() && form.controls.email.value){
-              <label class="check"><input type="checkbox" formControlName="followup"> Email me once after the challenge about continuing with a paid class or membership.</label>
+            @if(challengeReminder() && form.controls.email.value){
+              <label class="check"><input type="checkbox" formControlName="followup"> {{isChallenge()?'Email me once after the challenge about continuing with a paid class or membership.':'Email me once in 24 hours about my programme enquiry.'}}</label>
             }
             @if (bad('consent')) { <small role="alert">We need your consent to register you.</small> }
             @if (error()) { <small role="alert">{{ error() }}</small> }
@@ -124,8 +124,10 @@ export class Sheet {
       if (typeof el.showModal !== 'function') return; // server render
       if (this.reg.offer() && !el.open) {
         this.form.controls.followup.reset(false);
-        if(this.live && this.isChallenge())void fetch('/api/followups',{cache:'no-store'})
-          .then(async r=>r.ok && (await r.json()).challenge===true)
+        this.challengeReminder.set(false);
+        const key=this.isChallenge()?'challenge':'interest';
+        if(this.live)void fetch('/api/followups',{cache:'no-store'})
+          .then(async r=>r.ok && (await r.json())[key]===true)
           .then(enabled=>this.challengeReminder.set(enabled)).catch(()=>this.challengeReminder.set(false));
         this.done.set(''); this.error.set(''); el.showModal();
       }
@@ -149,10 +151,12 @@ export class Sheet {
     if (environment.live) {
       this.busy.set(true);
       try {
+        let tags:{source?:string;campaign?:string}={};
+        try{tags=JSON.parse(sessionStorage.getItem('campaign')||'{}')??{};}catch{}
         const res = await fetch('/api/registrations', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...v, offer, kind: this.isChallenge() ? 'challenge' : 'interest' }),
+          body: JSON.stringify({ ...v,source:tags.source,campaign:tags.campaign, offer, kind: this.isChallenge() ? 'challenge' : 'interest' }),
         });
         if (!res.ok) {
           this.error.set(

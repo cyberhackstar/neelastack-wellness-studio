@@ -164,7 +164,7 @@ class PracticeTest {
     @Autowired RegistrationService registration;
     @Test @org.springframework.transaction.annotation.Transactional
     void sendsRequestedChallengeInvitationOnceOnly(){
-        automations.configure(new StudioAutomation.Options(false,true));
+        automations.configure(new StudioAutomation.Options(false,true,false));
         registration.register(new RegistrationRequest("challenge","Trial","am","Member","+919811112233","single@example.invalid",true,true));
         db.update("UPDATE registration SET followup_at=now()-interval '5 minutes' WHERE email='single@example.invalid'");
         automations.deliver();

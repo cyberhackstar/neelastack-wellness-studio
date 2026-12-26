@@ -81,6 +81,14 @@ export class ChallengePage {
       <app-art scene="sit" [photo]="brand.photos.portrait" [alt]="brand.instructor" [eager]="true" />
       <h1>{{ brand.instructor }}</h1>
       <p>{{ brand.tagline }}</p>
+      @for(c of promotions();track c.tag){
+        <section class="bio-offer">
+          <small>Through {{c.ends}} · IST</small>
+          <h2>{{c.headline}}</h2><p>{{c.caption}}</p>
+          @if(c.coupon){<p><strong>{{c.percent}}% off · {{c.coupon}}</strong></p>}
+          <a class="btn" [href]="destination(c)">{{c.destination==='challenge'?'Join the free challenge':'View programme'}}</a>
+        </section>
+      }
       @for(b of links();track b.id){<a class="btn ghost" rel="noreferrer" [href]="b.body">{{ b.heading }}</a>}
       <a class="btn" routerLink="/free-yoga-challenge">Free 14-day challenge</a>
       <a class="btn ghost" routerLink="/" fragment="programmes">Programmes</a>
@@ -96,9 +104,25 @@ export class ChallengePage {
   `,
 })
 export class BioPage {
+  promotions=signal<BioPromotion[]>([]);
+  destination(c:BioPromotion){
+    const params=new URLSearchParams({utm_source:'instagram',utm_campaign:c.tag});
+    if(c.coupon)params.set('coupon',c.coupon);
+    return (c.destination==='challenge'?'/free-yoga-challenge/':'/programmes/'+c.destination+'/')+'?'+params;
+  }
+  async loadPromotions(){
+    if(!environment.live)return;
+    try{
+      const response=await fetch('/api/promotions',{cache:'no-store'});
+      if(!response.ok)return;
+      const tag=new URLSearchParams(location.search).get('utm_campaign');
+      const cards:BioPromotion[]=await response.json();
+      this.promotions.set(cards.sort((a,b)=>Number(b.tag===tag)-Number(a.tag===tag)));
+    }catch{}
+  }
   links=signal<Block[]>([]);
   copy=signal(defaults);
-  constructor(){afterNextRender(()=>{void blocks().then(data=>this.links.set(data.filter(b=>b.kind==='link'))).catch(()=>{});void content().then(v=>this.copy.set(v)).catch(()=>{});});}
+  constructor(){afterNextRender(()=>{void this.loadPromotions();void blocks().then(data=>this.links.set(data.filter(b=>b.kind==='link'))).catch(()=>{});void content().then(v=>this.copy.set(v)).catch(()=>{});});}
   protected readonly brand = BRAND;
 }
 
@@ -127,3 +151,5 @@ export class LegalPage {
 
 
 export const LEGAL_SLUGS = Object.keys(LEGAL);
+
+interface BioPromotion {tag:string;headline:string;caption:string;destination:string;coupon:string|null;percent:number;ends:string}

@@ -49,8 +49,9 @@ export async function configure(){
     const params=new URLSearchParams(location.search);
     if(!location.pathname.startsWith('/admin') && (!sessionStorage.getItem('campaign') || params.has('utm_source') || params.has('ref'))){
       const attr={source:params.get('utm_source')||(params.has('ref')?'referral':'direct'),campaign:params.get('utm_campaign'),referrer:params.get('ref')};
+      const previous=sessionStorage.getItem('campaign');
       sessionStorage.setItem('campaign',JSON.stringify(attr));
-      void fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:attr.source,campaign:attr.campaign})}).catch(()=>{});
+      if(previous!==JSON.stringify(attr))void fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:attr.source,campaign:attr.campaign})}).catch(()=>{});
     }
   }catch{ /* Attribution is optional */ }
   if('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(()=>{});
