@@ -19,6 +19,11 @@ Append --apply only for an approved deployment. Use the same slug for every upgr
 
 ## 2. Configure the dashboard
 
+Open Brand & website. The setup checklist links to identity, photographs, class times and policies. Completion indicates that fields are filled. You still need to verify the content. Select a theme or change individual colours. Check the contrast warning, then use Preview website to inspect the unpublished homepage in phone and desktop layouts. The preview combines the draft with published editorial content. Navigation and enrolment are disabled in the preview.
+
+Changing admin sections keeps website edits in memory for the current session. Refreshing or leaving can discard them. Uploading media stores the file immediately. Publish settings changes the public profile and prices. A separate checkbox removes demo notices after the required photographs and policies are in place. Reopen the public website to verify your changes. See [launch review](LAUNCH-REVIEW.md) before taking payments.
+
+
 1. Set ADMIN_EMAIL and verify STARTTLS mail delivery. The production validator requires it. A blank owner email permits password-only access in local development. Every staff account needs its own email. A verification code lasts five minutes and a verified session lasts one hour. Sign out to revoke the session.
 2. Open /admin → Brand & website. Edit the name, instructor, headings, language, colours, photography, class times, programme details, fees, plan benefits and policies. Use approved direct HTTPS image URLs. Blank optional images use the built-in artwork. Settings publish immediately. Check the result in a fresh tab before sharing it. Saving a stale revision requires a reload.
 3. Open Live studio for the introduction, biography, contact links, published stories, FAQs, announcements, link-in-bio items, private invitations and recordings. Check each of the six programme templates and three membership tiers. Changing a title preserves the underlying programme ID and existing entitlements. Use a new deployment or migrate data before changing what a purchased course means.

@@ -1,12 +1,12 @@
 <a class="skip" href="#main" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
 @if (!bare()) {
-  <header class="top">
+  <header class="top" (keydown.escape)="closeMenu(burger)" (focusout)="leaveHeader($event)">
     <div class="wrap bar">
       <a routerLink="/" class="mark" [attr.aria-label]="brand.fullName + ' home'">
         @if(brand.logo){<img [src]="brand.logo" alt="" style="max-height:40px;max-width:80px;object-fit:contain">} @else {<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22a11 11 0 0 1 22 0M2 26h28M16 6v-3" /><path d="M16 22c-6-3-6-9 0-13 6 4 6 10 0 13Z" /></svg>}
-        {{ brand.name }}
+        <span>{{ brand.name }}</span>
       </a>
-      <nav class="links" [class.open]="menu()" id="nav" aria-label="Main">
+      <nav #navigation class="links" [class.open]="menu()" id="nav" aria-label="Main">
         <a routerLink="/">{{tr('Home','होम')}}</a>
         @for (n of nav; track n[1]) { <a routerLink="/" [fragment]="n[1]" (click)="menu.set(false)">{{tr(n[0],labels[$index])}}</a> }
         <a routerLink="/student-login">{{tr('Student Login','विद्यार्थी लॉगिन')}}</a>
@@ -14,7 +14,7 @@
           <button (click)="theme()" [attr.aria-label]="night()?tr('Light mode','लाइट मोड'):tr('Dark mode','डार्क मोड')">{{night()?'☀':'☾'}}</button></div>
       </nav>
       <button class="btn small" (click)="reg.open('Free 14-Day Challenge')">{{tr('Free trial','मुफ़्त ट्रायल')}}</button>
-      <button class="burger" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-controls="nav" aria-label="Menu"><span></span><span></span></button>
+      <button #burger class="burger" (click)="toggleMenu(navigation)" [attr.aria-expanded]="menu()" aria-controls="nav" aria-label="Menu"><span></span><span></span></button>
     </div>
   </header>
 }

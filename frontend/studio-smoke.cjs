@@ -14,7 +14,11 @@ async function check(){
     });
     page.setDefaultTimeout(25000);
     const button=name=>page.getByRole('button',{name,exact:true});
-    await page.goto(base+'/admin/',{waitUntil:'networkidle'});
+    const entry=await page.goto(base+'/admin/',{waitUntil:'networkidle'});
+    assert.match(entry.headers()['cache-control'],/no-store/);
+    assert.equal(entry.headers()['x-frame-options'],'DENY');
+    const publicHome=await page.request.get(base+'/');
+    assert.match(publicHome.headers()['content-security-policy'],/frame-ancestors 'self'/);
     await page.getByLabel('User name').fill('admin');
     await page.getByLabel('Password').fill('ci-only');
     await button('Sign in').click();

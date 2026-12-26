@@ -415,3 +415,13 @@ html[data-night=true] :is(input,select,textarea) { background:#1b2923;color:var(
   .preview-tools .btn,.preview-tools .link{font-size:.8rem;padding:.55rem .72rem}
   .workspace .row{flex-wrap:wrap}
 }
+
+.top .mark {min-width:0}
+.top .mark span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.top .mark :is(svg,img),.top .bar>.btn,.top .burger {flex-shrink:0}
+.top .links a {min-height:44px;display:flex;align-items:center}
+.top .mark img {max-width:clamp(36px,10vw,80px)!important}
+@media(max-width:420px){.top .bar{gap:.4rem}.top .mark{font-size:1.25rem;letter-spacing:.04em}.top .bar>.btn{padding-inline:.85rem}}
+@media(min-width:1100px){.top .links.open{overflow:visible}.top .links{flex-shrink:0}}
+html[data-night=true] .studio {--panel:#202d27}
+@media (prefers-reduced-motion:reduce){.studio *{transition:none!important}}

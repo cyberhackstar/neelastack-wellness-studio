@@ -59,8 +59,8 @@
         </div>
       }
       @switch (tab()) {
-      @case ('desk'){@defer (on immediate){<studio-desk />} @loading {<p role="status">Loading today’s sessions…</p>} }
-      @case ('practice') { @defer (on immediate){<app-manage />} @loading {<p role="status">Opening the studio…</p>} }
+      @case ('desk'){@defer (on immediate){<studio-desk />} @loading {<p role="status">Loading today’s sessions…</p>} @error {<p role="alert">Could not load sessions. Refresh to retry.</p>} }
+      @case ('practice') { @defer (on immediate){<app-manage />} @loading {<p role="status">Opening the studio…</p>} @error {<p role="alert">Could not load the studio. Refresh to retry.</p>} }
       @case ('signups') {
         <h2>Sign-ups</h2>
         <div class="tools">

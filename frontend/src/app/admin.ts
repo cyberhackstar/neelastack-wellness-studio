@@ -125,6 +125,10 @@ export class Admin {
       this.login.controls.password.reset();
     }
   }
+  ngOnDestroy(){
+    this.session++;
+    if(this.live)endSession();
+  }
   protected signOut() {
     if(this.savingDraft() && !confirm('Discard unpublished website changes and sign out?'))return;
     this.savingDraft.set(false);

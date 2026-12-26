@@ -23,6 +23,11 @@ const { mkdirSync } = require('node:fs');
       assert.ok(overflow<=1,'Homepage horizontal overflow at '+width+': '+overflow);
     }
     await page.setViewportSize({width:390,height:850});
+    await page.locator('.burger').click();
+    await page.waitForFunction(()=>document.activeElement===document.querySelector('#nav a'));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.burger').getAttribute('aria-expanded'),'false');
+    assert.ok(await page.locator('.burger').evaluate(el=>document.activeElement===el));
     await page.locator('a[href*="student-login?class="]').first().click();
     await page.getByText('Coming up',{exact:true}).waitFor();
     const button=name=>page.getByRole('button',{name,exact:true}).first();
@@ -47,6 +52,12 @@ const { mkdirSync } = require('node:fs');
     await page.emulateMedia({media:'screen'});
     await page.goto('http://127.0.0.1:4201/admin/');
     await button('Open demo studio').click();
+    for(const width of [390,1440]){
+      await page.setViewportSize({width,height:900});
+      await page.evaluate(()=>document.fonts.ready);
+      await page.screenshot({path:'screenshots/dashboard-'+width+'.png'});
+    }
+    await page.setViewportSize({width:390,height:850});
     await button('Payments').click();
     await page.getByLabel('Search payments').fill('DEMO1');
     await page.getByText(/order_DEMO1/).waitFor();
