@@ -42,10 +42,12 @@ public class PaymentController {
     private final JdbcClient db;
     private final Razorpay razorpay;
     private final JsonMapper json;
+    private final Memberships memberships;
     @org.springframework.beans.factory.annotation.Value("${REFUNDS_ENABLED:false}")
     private boolean refundsEnabled;
 
-    PaymentController(JdbcClient db, Razorpay razorpay, JsonMapper json) {
+    PaymentController(JdbcClient db, Razorpay razorpay, JsonMapper json, Memberships memberships) {
+        this.memberships=memberships;
         this.db = db;
         this.razorpay = razorpay;
         this.json = json;
@@ -99,6 +101,7 @@ public class PaymentController {
         }
         JsonNode event = json.readTree(body);
         String type = event.path("event").asString("");
+        if (type.startsWith("subscription.")) memberships.receive(event);
         if (List.of("refund.processed","refund.failed","refund.created").contains(type)) {
             recordRefund(event.path("payload").path("refund").path("entity"));
         }

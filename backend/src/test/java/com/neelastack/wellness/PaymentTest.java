@@ -25,7 +25,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-            "ADMIN_PASSWORD=test-only", "REFUNDS_ENABLED=true",
+            "ADMIN_PASSWORD=test-only", "REFUNDS_ENABLED=true","PLAN_ESSENTIAL=plan_demo",
             "app.rate-limit-per-minute=1000",
             "app.razorpay.key-id=rzp_test_fake",
             "app.razorpay.key-secret=fake-secret",
@@ -33,6 +33,7 @@ import org.springframework.test.context.DynamicPropertySource;
         })
 class PaymentTest {
     private static HttpServer fake;
+    @Autowired Memberships memberships;
     @Autowired PaymentReview review;
     @Autowired PaymentController ledger;
     private static volatile String refundList;
@@ -54,6 +55,9 @@ class PaymentTest {
         fake.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             String reply=switch(path) {
+                case "/v1/plans/plan_demo" -> "{\"period\":\"monthly\",\"interval\":1,\"item\":{\"amount\":99900,\"currency\":\"INR\"}}";
+                case "/v1/subscriptions" -> "{\"plan_id\":\"plan_demo\",\"id\":\"sub_test\",\"short_url\":\"https://rzp.io/rzp/sample\"}";
+                case "/v1/subscriptions/sub_test/cancel" -> "{\"id\":\"sub_test\",\"status\":\"cancelled\"}";
                 case "/v1/orders" -> "{\"id\":\"order_TEST1\"}";
                 case "/v1/orders/order_TEST1/payments" -> "{\"items\":["+PAYMENT.replace("captured",paymentStatus)+"]}";
                 case "/v1/payments/pay_TEST1/refunds" -> "{\"items\":["+refundList+"]}";
@@ -86,6 +90,8 @@ class PaymentTest {
 
     @BeforeEach
     void reset() {
+        jdbc.update("DELETE FROM renewal");
+        jdbc.update("DELETE FROM recurring");
         jdbc.update("DELETE FROM refund_request");
         jdbc.update("DELETE FROM settled_refund");
         jdbc.update("DELETE FROM payment_order");
@@ -247,5 +253,28 @@ class PaymentTest {
         }
         assertEquals(1,sent.get());
         assertEquals(10000,jdbc.queryForObject("SELECT refunded FROM purchase_summary",Integer.class));
+    }
+
+    @Test void recurringAccessRequiresVerifiedCaptureAndSurvivesCancellationUntilEnd() throws Exception {
+        String email="recurring@example.com";
+        jdbc.update("insert into student_session values (?,?,now()+interval '1 hour')",StudentAccess.hash("paid-user"),email);
+        var choice=new Memberships.Choice("Essential",99900,true);
+        memberships.begin("paid-user",choice);
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            ()->memberships.begin("paid-user",choice));
+        String query="SELECT count(*) FROM current_members WHERE email=?";
+        assertEquals(0,jdbc.queryForObject(query,Integer.class,email));
+        String body="""
+            {"event":"subscription.charged","created_at":123,"payload":{
+            "subscription":{"entity":{"id":"sub_test","status":"active","plan_id":"plan_demo","current_end":%d}},
+            "payment":{"entity":{"id":"pay_rec","status":"captured","amount":99900,"currency":"INR"}}}}
+            """.formatted(java.time.Instant.now().plusSeconds(80000).getEpochSecond());
+        assertEquals(400,post("/api/payments/webhook",body,"forged").statusCode());
+        for(int i=0;i<2;i++) assertEquals(200,post("/api/payments/webhook",body,
+            Razorpay.sign("fake-webhook-secret",body.getBytes(StandardCharsets.UTF_8))).statusCode());
+        memberships.cancel("paid-user","sub_test");
+        assertEquals(1,jdbc.queryForObject(query,Integer.class,email));
+        jdbc.update("UPDATE renewal SET paid_until=now()-interval '1 hour'");
+        assertEquals(0,jdbc.queryForObject(query,Integer.class,email));
     }
 }

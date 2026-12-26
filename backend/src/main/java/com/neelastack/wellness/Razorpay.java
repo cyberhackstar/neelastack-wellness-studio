@@ -58,6 +58,20 @@ class Razorpay {
                 .POST(HttpRequest.BodyPublishers.ofString(body))).path("id").asString("");
     }
 
+    JsonNode plan(String id) { return send(request("/v1/plans/"+id)); }
+
+    JsonNode subscribe(String plan) {
+        String body=json.writeValueAsString(Map.of("plan_id",plan,"quantity",1,"total_count",12,
+                "customer_notify",true,"expire_by",java.time.Instant.now().plusSeconds(86400).getEpochSecond()));
+        return send(request("/v1/subscriptions").header("Content-Type","application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)));
+    }
+
+    JsonNode cancelSubscription(String id,boolean later) {
+        return send(request("/v1/subscriptions/"+id+"/cancel").header("Content-Type","application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("cancel_at_cycle_end",later)))));
+    }
+
     JsonNode payment(String paymentId) {
         return send(request("/v1/payments/" + paymentId));
     }

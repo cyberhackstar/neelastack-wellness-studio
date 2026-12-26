@@ -12,7 +12,7 @@
       <button class="link" (click)="reload()" [disabled]="busy()">Refresh</button>
       @if (live) { <button class="link" (click)="logout()" [disabled]="busy()">Sign out</button> }
     </div>
-    @if(me.pass?.plan){ <p>{{ me.pass?.plan }} membership · Active through {{ me.pass?.expiry }} IST · No automatic renewal</p> }
+    @if(me.pass?.plan){ <p>{{ me.pass?.plan }} membership · Active through {{ me.pass?.expiry }} IST</p> }
     <h2>Coming up</h2>
     @for (s of upcoming(); track s.id) {
       <article>
@@ -93,6 +93,37 @@
         <h3>Net paid · {{ money(item.amount-(item.refunded || 0)) }}</h3>
         <small>Payment acknowledgement only. Request a tax invoice from the studio.</small>
       </section>
+    }
+    @if(me.billing; as billing){
+      @if(billing.contracts.length || billing.options.length || billing.charges.length){
+        <h2 id="membership">Monthly membership</h2>
+        @for(c of billing.contracts;track c.id){
+          <article>
+            <div>{{ c.plan }} · {{ money(c.amount) }}/month · {{ c.state }}
+              @if(c.checkout){ <p><a class="btn" [href]="c.checkout" target="_blank" rel="noreferrer">Authorise in Razorpay</a></p> }
+            </div>
+            @if(stop()){
+              <button class="link" [disabled]="busy()" (click)="endPlan(c.id)">Confirm cancellation</button>
+              <button class="link" (click)="stop.set(false)">Keep membership</button>
+            } @else { <button class="link" (click)="stop.set(true)">Stop future charges</button> }
+          </article>
+        } @empty {
+          @if(!me.pass?.plan && billing.options.length){
+            <p>Choose a monthly plan. Review and approve the mandate in Razorpay. Access starts after a confirmed charge.</p>
+            <label><input type="checkbox" style="width:auto" [(ngModel)]="consent" /> I agree to monthly charges at the selected rate for up to 12 payments. I can stop future charges here.</label>
+            @for(option of billing.options;track option.plan){
+              <article>{{ option.plan }} · {{ money(option.amount) }}/month
+                <button class="btn" [disabled]="!consent || busy()" (click)="subscribe(option.plan,option.amount)">Choose {{ option.plan }}</button>
+              </article>
+            }
+          }
+        }
+        @for(r of billing.charges;track r.payment_id){
+          <article>{{ r.plan }} · {{ when(r.recorded) }} · {{ money(r.amount) }} · {{ r.payment_id }}
+            @if(r.refunded){ · {{ money(r.refunded) }} refunded }
+          </article>
+        }
+      }
     }
     <h2>Purchases</h2>
     @for (o of me.orders; track o.order_id) {

@@ -85,6 +85,24 @@ export class Student {
     this.busy.set(true); this.note.set('');
     try { await work(); } catch(e){ this.failure(e); } finally { this.busy.set(false); }
   }
+  consent=false;
+  stop=signal(false);
+  subscribe(plan:string,amount:number){
+    if(!this.consent) return;
+    return this.run(async()=>{
+      await student('membership',this.key,{plan,amount,consent:true});
+      this.consent=false;
+      await this.refresh();
+    });
+  }
+  endPlan(id:string){
+    return this.run(async()=>{
+      await student('membership/'+id+'/cancel',this.key,{});
+      this.stop.set(false);
+      await this.refresh();
+      this.note.set('Future charges stopped. Any paid access continues through its expiry.');
+    });
+  }
   send() { return this.run(async()=>{
     await api('POST','/api/student/code',{email:this.email.trim()});
     this.requested.set(true); this.note.set('Check your inbox. Your code expires in ten minutes.');
@@ -95,7 +113,7 @@ export class Student {
     await this.refresh();
   }); }
   private clear(){
-    this.key=''; sessionStorage.removeItem('studio-session'); this.data.set(null); this.playing.set(0);
+    this.key=''; sessionStorage.removeItem('studio-session'); this.consent=false; this.stop.set(false); this.data.set(null); this.playing.set(0);
     this.requested.set(false); this.email=''; this.code=''; this.moving.set(undefined); this.cancelling.set(0);
   }
   logout(){return this.run(async()=>{

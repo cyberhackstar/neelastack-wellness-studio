@@ -16,6 +16,11 @@ export interface Roster {
   lessons:Lesson[]; failed:number;
 }
 export interface Dashboard {
+  billing?:{
+    options:{plan:string;amount:number}[];
+    contracts:{id:string;plan:string;amount:number;state:string;checkout?:string}[];
+    charges:{payment_id:string;plan:string;amount:number;refunded:number;paid_until:string;recorded:string}[];
+  };
   pass?:Partial<Pass>;
   email:string; dates:Session[]; bookings:Session[]; lessons:Lesson[];
   orders:{order_id:string;paid_at?:string;payment_id?:string;reviewing?:number;name:string;amount:number;refunded?:number;status:string;created_at:string}[];
