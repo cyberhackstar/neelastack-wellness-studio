@@ -38,7 +38,7 @@ proxy) before collecting real details: the admin login uses HTTP Basic.
 
 | Phase | State |
 | --- | --- |
-| 1. Design system, homepage, programme pages, mobile | Built. Photography is placeholder illustration (see docs/photo-prompts.md) |
+| 1. Design system, homepage, programme pages, mobile | Built. AI-generated demo photography is included (see docs/photo-prompts.md) |
 | 2. Campaign pages, registration, booking | Partial: challenge page and link-in-bio; registration is local demo only |
 | 3. Student dashboard | Not started |
 | 4. Instructor admin | Partial: `/admin` for sign-ups, weekly classes and challenge seats. No content editing |

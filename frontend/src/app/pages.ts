@@ -83,7 +83,7 @@ export class ChallengePage {
       <a class="btn ghost" routerLink="/" fragment="classes">Live class schedule</a>
       <a class="btn ghost" routerLink="/programmes/personal-coaching">Private sessions</a>
       <a class="btn ghost" routerLink="/">Visit my website</a>
-      <p class="note">Demonstration page</p>
+      <p class="note">Demonstration page · AI-generated portrait</p>
     </section>
   `,
 })
