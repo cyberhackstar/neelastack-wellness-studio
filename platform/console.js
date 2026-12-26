@@ -20,6 +20,7 @@ async function request(path,data){
   render();
 }
 function render(){
+  renderRequests();
   const rows=model.studios;
   const metrics=el('metrics');
   metrics.replaceChildren();
@@ -42,7 +43,7 @@ function render(){
     const edit=node('button','Manage');
     edit.onclick=()=>openStudio(row);
     card.append(info,date,state,edit);
-    el('rows').append(card);
+    el('rows').append(card,operationPanel(row));
   }
   if(!el('rows').children.length)el('rows').append(node('p',rows.length?'No matching studios.':'Add a studio to begin onboarding.'));
   el('record').disabled=!rows.length;
@@ -111,3 +112,76 @@ el('logout').onclick=()=>{key='';location.reload();};
 let idle;
 function arm(){clearTimeout(idle);idle=setTimeout(()=>{if(key)location.reload();},900000);}
 for(const event of ['keydown','pointerdown'])document.addEventListener(event,arm);
+
+function action(title,path,body,message){
+  const button=node('button',title);
+  button.type='button';
+  button.onclick=async()=>{
+    if(message&&!confirm(message))return;
+    button.disabled=true;
+    try{
+      await request(path,typeof body==='function'?body():body);
+      el('status').textContent=path==='/verify'?'DNS record confirmed.':'Updated. Refresh to check worker results.';
+      el('status').scrollIntoView({block:'nearest'});
+    }catch(error){el('status').textContent=error.message;el('status').scrollIntoView({block:'nearest'});}
+    finally{button.disabled=false;}
+  };
+  return button;
+}
+function renderRequests(){
+  el('count').textContent='· '+model.applications.length;
+  el('requests').replaceChildren();
+  for(const r of model.applications){
+    const box=node('div','');
+    box.className='request';
+    const port=node('input','');
+    port.type='number';port.placeholder='Free port';port.min='1024';port.max='65535';
+    port.setAttribute('aria-label','Loopback port for '+r.slug);
+    const controls=node('div','');controls.className='line';
+    controls.append(port,action('Verify DNS','/verify',{token:r.token}),
+      action('Approve trial','/approve',()=>({token:r.token,port:port.valueAsNumber,confirmed:true}),
+        'Have you confirmed the owner and email, and reserved the port? This starts a 14-day trial and queues setup.'),
+      action('Decline','/decline',{token:r.token},'Delete this request?'));
+    box.append(node('strong',r.name+' · '+r.slug),node('p',r.instructor+' · '+r.email),
+      node('p',r.domain+' · Verify through '+r.until),controls);
+    el('requests').append(box);
+  }
+  el('events').replaceChildren();
+  for(const e of model.events)el('events').append(node('p',e.time+' · '+e.studio+' · '+e.detail));
+}
+function operationPanel(row){
+  const slug=row.slug,s=model.services[slug]||{};
+  const panel=node('details',''),buttons=node('div','');
+  buttons.className='line';
+  const problems=s.issues||[];
+  const stale=s.checked&&Date.now()-Date.parse(s.checked)>3600000;
+  const label=node('summary','Operations · '+slug+' · '+(s.provision||'Existing installation')+
+    (stale?' · Checks overdue':'')+(problems.length?' · '+problems.length+' alerts':''));
+  if(stale||problems.length)label.className='error';
+  panel.append(label,node('p','Last check · '+(s.checked||'Pending')+' · Last backup · '+(s.lastBackup||'None recorded')));
+  for(const issue of problems)panel.append(node('p',issue));
+  if(!s.provision)buttons.append(action('Prepare new installation','/prepare',{slug},'Only for a new studio. Existing environment files will be preserved.'));
+  buttons.append(action(s.monitor?'Pause checks and backups':'Enable checks and daily backups','/monitor',{slug,enabled:!s.monitor},
+    s.monitor?'Stop scheduled monitoring and backups?':'Confirm this studio is deployed and its backup location has sufficient space.'));
+  if(s.monitor&&!s.backupRequested)buttons.append(action('Queue backup','/backup',{slug}));
+  buttons.append(action(s.notify?'Stop renewal reminders':'Enable renewal reminders','/reminders',{slug,enabled:!s.notify},
+    s.notify?'Stop renewal emails?':'Enable emails to the verified owner at 7, 3, 1 and 0 days before expiry?'));
+  panel.append(buttons);
+  const bill=s.billing;
+  if(bill){
+    panel.append(node('p',bill.plan+' · '+money(bill.fee)+'/month · '+bill.state+' · '+(bill.mode||'awaiting worker')));
+    if(bill.url){
+      const input=node('input','');input.value=bill.url;input.readOnly=true;
+      input.setAttribute('aria-label','Private payment link for '+slug);
+      input.onclick=()=>input.select();
+      panel.append(node('p','Share only with the verified owner. Authorisation is required.'),input);
+    }
+  }
+  if(!row.suspended&&(row.plan==='Trial'||row.until<model.today)&&(!bill||['completed','cancelled','expired'].includes(bill.state))){
+    for(const [plan,fee] of Object.entries(model.plans)){
+      panel.append(action('Create '+plan+' link · '+money(fee)+'/mo','/subscribe',{slug,plan},
+        'Request a Razorpay authorisation link for 12 monthly payments of '+money(fee)+'? This does not charge the instructor.'));
+    }
+  }
+  return panel;
+}

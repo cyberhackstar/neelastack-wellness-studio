@@ -8,10 +8,14 @@
 <div id="dashboard" hidden>
 <div class="line"><h1>Studios</h1><button id="refresh">Refresh</button><button id="new">+ Add studio</button></div>
 <div id="metrics"></div>
+<details id="applications"><summary>Instructor requests <span id="count"></span></summary>
+<p>Verify domain ownership and confirm the instructor's identity and email before approval. A trial starts on approval.</p>
+<section id="requests"></section></details>
+<details><summary>Operations history</summary><section id="events"></section></details>
 <div class="line"><input type="search" id="search" aria-label="Search studios" placeholder="Search name, instructor or domain"><select id="filter" aria-label="Status"><option>All statuses</option><option>Trial</option><option>Active</option><option>Expired</option><option>Suspended</option></select></div>
 <section id="rows"></section>
 <div class="line"><h2>Licence payments</h2><button id="record">Record payment</button></div>
-<p>Last 50 entries · Manual receipts in INR. Recording a payment does not extend a licence.</p>
+<p>Last 50 entries · Manual and verified subscription receipts in INR. Recording a payment does not extend a licence.</p>
 <section id="receipts"></section></div></main>
 <dialog id="editor"><form id="studio">
 <div class="line"><h2 id="title">New studio</h2><button type="button" class="close">Close</button></div>

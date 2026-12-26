@@ -2,13 +2,17 @@
 set -eu
 cd "$(dirname "$0")/.."
 python3 platform/test_console.py
+python3 platform/test_operations.py
 tmp=$(mktemp -d)
 STUDIO_OPERATOR_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
 export STUDIO_OPERATOR_KEY
 python3 platform/console.py "$tmp/registry" &
 pid=$!
-trap 'kill "$pid"; rm -rf "$tmp"' EXIT
+python3 platform/signup.py "$tmp/registry/inbox" http://127.0.0.1:4100 &
+intake=$!
+trap 'kill "$pid" "$intake"; rm -rf "$tmp"' EXIT
 curl --fail --retry 4 --retry-connrefused http://127.0.0.1:4099/ -o /dev/null
+curl --fail --retry 4 --retry-connrefused http://127.0.0.1:4100/ -o /dev/null
 node platform/smoke.cjs
 # Test the managed release path without starting containers or contacting a provider.
 mkdir "$tmp/deploy"

@@ -78,7 +78,8 @@ class Registry:
             row['state'] = ('Suspended' if row['suspended'] else 'Expired' if days < 0 else
                             'Trial' if row['plan'] == 'Trial' else 'Active')
         rows.sort(key=lambda r: (r['until'],r['slug']))
-        return dict(studios=rows, today=str(now), receipts=receipts[-50:][::-1],
+        from operations import operations
+        return dict(**operations(self),studios=rows, today=str(now), receipts=receipts[-50:][::-1],
                     monthly=sum(r['fee'] for r in rows if r['state']=='Active'),
                     collected=sum(r['amount'] for r in receipts if r['date'][:7]==str(now)[:7]))
 
@@ -92,6 +93,7 @@ class Registry:
             check(old is not None,'Studio not found')
             items = self.ledger()
             reference = field(data,'reference',64)
+            check(not reference.lower().startswith('razorpay/'),'Reserved payment reference')
             check(not any(r['reference'].casefold()==reference.casefold() for r in items),'Duplicate reference')
             day = dt.date.fromisoformat(field(data,'date',10))
             check(day <= today(),'Future payment date')
@@ -159,9 +161,13 @@ class Console(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(length))
             else:
                 check(path=='/overview')
-            with LOCK:
+            from operations import locked, perform
+            with LOCK, locked(self.server.registry):
                 if write:
-                    self.server.registry.change(path,data)
+                    if path in ('/studios','/receipts'):
+                        self.server.registry.change(path,data)
+                    else:
+                        perform(self.server.registry,path,data)
                 result = self.server.registry.snapshot()
             self.reply(200,result)
         except (ValueError,TypeError,RecursionError) as e:

@@ -1,0 +1,129 @@
+"""Run periodically as the release operator. Uses a different process from the signup site."""
+import argparse
+import datetime as dt
+import fcntl
+import http.client
+import json
+import os
+from pathlib import Path
+import smtplib
+import ssl
+import subprocess
+from email.message import EmailMessage
+from billing import Provider, reconcile
+from console import Registry, check, save, today
+from operations import locked, read, event
+from prepare import prepare
+
+ROOT=Path(__file__).resolve().parent.parent
+
+
+def update(registry,slug,**changes):
+    with locked(registry):
+        file=registry.root/'services.json'
+        rows=read(file)
+        rows[slug].update(changes)
+        save(file,rows)
+
+
+def mail(row,days):
+    message=EmailMessage()
+    message['From']=os.environ['SAAS_MAIL_FROM']
+    message['To']=row['email']
+    message['Subject']='Studio licence renewal · '+row['name']
+    message.set_content('Your '+row['plan']+' licence for '+row['domain']+' is valid through '+row['until']+
+                        ' (India time). Check your renewal status with your studio operator. Do not pay twice if you already have an active mandate.')
+    with smtplib.SMTP(os.environ['SAAS_SMTP_HOST'],int(os.environ.get('SAAS_SMTP_PORT','587')),timeout=10) as smtp:
+        smtp.starttls(context=ssl.create_default_context())
+        smtp.login(os.environ['SAAS_SMTP_USER'],os.environ['SAAS_SMTP_PASSWORD'])
+        smtp.send_message(message)
+
+
+def notify(registry,slug,send=mail):
+    with locked(registry):
+        row=registry.records()[slug]
+        days=(dt.date.fromisoformat(row['until'])-today()).days
+        if days not in (7,3,1,0) or row['suspended']:return
+        file=registry.root/'services.json'
+        services=read(file)
+        service=services[slug]
+        claim=row['until']+'/'+str(days)
+        if not service.get('notify') or claim in service.get('attempts',{}):return
+        if send is mail:
+            check(all(os.environ.get(k) for k in ('SAAS_MAIL_FROM','SAAS_SMTP_HOST','SAAS_SMTP_USER','SAAS_SMTP_PASSWORD')))
+        service.setdefault('attempts',{})[claim]='uncertain'
+        save(file,services)
+    send(row,days)
+    with locked(registry):
+        services=read(file)
+        services[slug]['attempts'][claim]='sent'
+        save(file,services)
+        event(registry,slug,'Renewal reminder submitted to mail server')
+
+
+def health(row):
+    connection=http.client.HTTPConnection('127.0.0.1',row['port'],timeout=5)
+    try:
+        connection.request('GET','/api/profile',headers={'Host':row['domain']})
+        response=connection.getresponse()
+        check(response.status==200 and response.getheader('X-Studio-Status') in ('active','restricted'))
+        check('revision' in json.loads(response.read(524288)))
+    finally:
+        connection.close()
+
+
+def backup(registry,slug,folder):
+    folder=folder.resolve()
+    check(not folder.is_relative_to(ROOT) and not folder.is_relative_to(registry.root))
+    folder.mkdir(mode=0o700,parents=True,exist_ok=True)
+    check(not folder.stat().st_mode & 0o077)
+    subprocess.run(['bash',str(ROOT/'deploy/backup.sh'),'wellness-'+slug+'-production',str(folder)],
+                   timeout=3600,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    update(registry,slug,backupRequested=False,lastBackup=str(today()))
+    with locked(registry):event(registry,slug,'Backup completed and archive contents checked')
+
+
+def run(registry,home):
+    file=registry.root/'services.json'
+    for slug,service in read(file).items():
+        row=registry.records().get(slug)
+        if not row:continue
+        issues=[]
+        def attempt(label,task):
+            try:
+                task()
+            except Exception as exc:
+                issues.append(label+' ('+type(exc).__name__+')')
+        def provision():
+            dest=home/'env'
+            dest.mkdir(mode=0o700,parents=True,exist_ok=True)
+            check(not dest.stat().st_mode & 0o077)
+            prepare(registry.root,slug,dest/(slug+'.env'),home/'media')
+            update(registry,slug,provision='ready')
+            with locked(registry):event(registry,slug,'Environment and media prepared. Configure providers and deploy.')
+        if service.get('provision')=='queued':attempt('Setup needs review',provision)
+        if service.get('billing'):
+            attempt('Billing needs review',lambda:reconcile(registry,slug,Provider()))
+        if service.get('notify'):
+            attempt('Reminder needs review',lambda:notify(registry,slug))
+        if service.get('monitor'):
+            attempt('Studio unavailable',lambda:health(row))
+            if service.get('backupRequested') or service.get('lastBackup')!=str(today()):
+                attempt('Backup failed',lambda:backup(registry,slug,home/'backups'))
+        if any(v=='uncertain' for v in read(file)[slug].get('attempts',{}).values()):
+            issues.append('Confirm reminder delivery with mail provider')
+        if issues!=service.get('issues',[]):
+            with locked(registry):event(registry,slug,', '.join(issues) or 'Checks recovered')
+        update(registry,slug,issues=issues,checked=dt.datetime.now(dt.timezone.utc).isoformat(timespec='minutes'))
+        if issues:print(slug,', '.join(issues))
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('home',type=Path)
+    home=parser.parse_args().home.resolve()
+    check(not home.is_relative_to(ROOT),'Store operations data outside Git')
+    registry=Registry(home/'registry')
+    with (registry.root/'.worker').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        run(registry,home)
