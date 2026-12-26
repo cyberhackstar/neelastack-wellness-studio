@@ -22,7 +22,7 @@ async function check(){
     await page.getByLabel('Studio name',{exact:true}).fill('Jaipur Studio');
     await page.getByLabel('Headline',{exact:true}).fill('Room to move');
     await page.locator('summary').filter({hasText:'Move With Ease'}).first().click();
-    await page.locator('input[name="price_move-with-ease"]').fill('1699');
+    await page.locator('studio-settings details').filter({has:page.locator('summary').filter({hasText:'Move With Ease'})}).getByLabel('Price in rupees').fill('1699');
     await button('Publish settings').click();
     await page.getByText(/Published. Open the website/).waitFor();
     const admin={Authorization:'Basic '+Buffer.from('admin:ci-only').toString('base64')};

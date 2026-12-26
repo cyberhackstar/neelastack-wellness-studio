@@ -1,0 +1,48 @@
+# Onboard an instructor
+
+Use the same code revision for every studio. Each installation serves one instructor. There is no shared tenant switcher. Never repurpose a populated database by changing the brand.
+
+## 1. Isolate each installation
+
+Choose a permanent lowercase client slug such as lotus. For each stage create a separate owner-only environment file outside Git, media directory, unused loopback port, hostname and set of database, admin, SMTP and provider credentials. Keep backups and environment files outside the image build context. The media folder must end with the Compose project name. For example, use /srv/media/wellness-lotus-uat and /srv/media/wellness-lotus-production. The backend reads media as UID 10001.
+
+Run the checks from the repository root. These commands only validate.
+
+```sh
+python3 deploy/release.py --studio lotus uat /etc/wellness/lotus-uat.env
+python3 deploy/release.py --studio lotus production /etc/wellness/lotus-production.env
+```
+
+Append --apply only for an approved deployment. Use the same slug for every upgrade. Existing unnamed installations must continue to omit --studio until their data is migrated. A different project name creates a different database volume. Check each new installation starts with empty student records. Keep UAT keys in test mode and PUBLIC_SITE_URL empty. Set the HTTPS origin for production. Disable edge caching on /api/* and bypass HTML caching. Confirm tunnel routing, visitor IP handling and sign-in rate limits using multiple networks.
+
+## 2. Configure the dashboard
+
+1. Set ADMIN_EMAIL and verify STARTTLS mail delivery. The production validator requires it. A blank owner email permits password-only access in local development. Every staff account needs its own email. A verification code lasts five minutes and a verified session lasts one hour. Sign out to revoke the session.
+2. Open /admin → Brand & website. Edit the name, instructor, headings, language, colours, photography, class times, programme details, fees, plan benefits and policies. Use approved direct HTTPS image URLs. Blank optional images use the built-in artwork. Settings publish immediately. Check the result in a fresh tab before sharing it. Saving a stale revision requires a reload.
+3. Open Live studio for the introduction, biography, contact links, published stories, FAQs, announcements, link-in-bio items, private invitations and recordings. Check each of the six programme templates and three membership tiers. Changing a title preserves the underlying programme ID and existing entitlements. Use a new deployment or migrate data before changing what a purchased course means.
+4. Disable demo notices only after replacing sample content. Check the link preview, mobile header, challenge calendar, student sign-in and installation on a real HTTPS device. The web app uses a standalone manifest and offline message. Private content requires a connection.
+5. Assign Sales for lead follow-up or Scheduling for timetable and capacity. Only the owner manages billing, live sessions, settings and staff. Remove and recreate staff accounts to reset credentials.
+
+## 3. Verify purchases
+
+Set only the Razorpay plan IDs you intend to sell. Monthly keys are PLAN_ESSENTIAL, PLAN_SIGNATURE and PLAN_PRIVATE. Append _QUARTERLY or _ANNUAL for longer periods. The quarterly price is three months less 8% and annual is twelve months less 17%, rounded to whole rupees. Verify plan currency, amount and interval after each price change. The backend rejects mismatched plans. Existing mandates keep their terms. Maximum debits are 12 monthly, 4 quarterly or 2 annual. Complete test payments and signed webhook tests before enabling live keys.
+
+One-time coupon codes are reusable through the selected India date. They do not discount subscriptions. A paid private slot needs an invitation and one fully paid coaching order on the same email. Buy the credit and then accept the invitation. Cancellations before the start release the credit. Check booked sessions manually before refunding. Full refunds revoke paid access. New captures generate printable payment invoices. Arrange separate tax invoicing where required.
+
+Referral rewards are off by default. When enabled, three distinct referred buyer emails with unrefunded one-time orders unlock the introductory course. This counts addresses, not independently verified people. For campaign reporting append ?utm_source=instagram&utm_campaign=morning to the link. Traffic is approximate and tab-scoped. Conversion measures paid orders over created one-time orders. Review your analytics disclosure before enabling marketing.
+
+For Google Meet configure MEET_CLIENT_ID, MEET_CLIENT_SECRET and MEET_REFRESH_TOKEN for the instructor with meetings.space.created scope. Use Generate Google Meet link before publishing. Each request creates a space. Zoom URLs can be pasted. Confirm WhatsApp opt-in and delivery using the [operator guide](STUDIO-RELEASE.md).
+
+## 4. Schedule and verify backups
+
+Install per host and enable one timer per project. Example for the lotus production project on systemd Linux.
+
+```sh
+sudo install -Dm750 deploy/backup.sh /usr/local/lib/wellness/backup.sh
+sudo install -m644 deploy/wellness-backup@.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now wellness-backup@wellness-lotus-production.timer
+sudo systemctl start wellness-backup@wellness-lotus-production.service
+```
+
+The job creates a database dump, media archive and checksum list under /var/backups/wellness/PROJECT. Do not change media during a snapshot. Check service logs, disk space and backup age. Configure encrypted offsite replication, retention and failure alerts separately. The job never deletes earlier snapshots. Use sha256sum -c SHA256SUMS, restore the dump with pg_restore --exit-on-error into an empty isolated database and extract media into a fresh folder. Keep outbound mail and payments disabled during recovery checks. Verify membership, playback and bookings before routing any traffic.

@@ -126,7 +126,7 @@
     }
     @if(me.billing; as billing){
       @if(billing.contracts.length || billing.options.length || billing.charges.length){
-        <h2 id="membership">Monthly membership</h2>
+        <h2 id="membership">Membership and billing</h2>
         @for(c of billing.contracts;track c.id){
           <article>
             <div>{{ c.plan }} · {{ money(c.amount) }} every {{c.months}} month(s) · {{ c.state }}
@@ -142,7 +142,7 @@
             <p>Choose a billing cycle. Review and approve the mandate in Razorpay. Access starts after a confirmed charge.</p>
             <label><input type="checkbox" style="width:auto" [(ngModel)]="consent" /> I agree to the selected recurring rate for up to 12 monthly, 4 quarterly or 2 annual charges. I can stop future charges here.</label>
             @for(option of billing.options;track option.plan+option.months){
-              <article>{{ option.plan }} · {{ money(option.amount) }} every {{option.months}} month(s)
+              <article [class.selected]="option.plan===requestedPlan && option.months===requestedMonths">{{ option.plan }} · {{ money(option.amount) }} every {{option.months}} month(s)
                 <button class="btn" [disabled]="!consent || busy()" (click)="subscribe(option.plan,option.amount,option.months)">Choose {{ option.plan }}</button>
               </article>
             }
@@ -166,6 +166,7 @@
     <div class="detail">
       <form (ngSubmit)="requested() ? login() : send()">
         <h1>Welcome <em>back.</em></h1>
+        @if(requestedPlan){<p>Sign in to review your selected plan under Membership and billing.</p>}
         <p>Use your checkout email to find your programmes and reserve live classes.</p>
         <label>Email address<input type="email" name="email" [(ngModel)]="email" required autocomplete="email" [readonly]="requested()" /></label>
         @if (requested()) {

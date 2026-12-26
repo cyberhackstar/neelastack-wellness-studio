@@ -33,9 +33,7 @@ proxy) before collecting real details: the admin login uses HTTP Basic.
    with the same secret and the events `payment.captured`, `order.paid`, `refund.created`, `refund.failed` and `refund.processed`.
 3. Make one test purchase and confirm it shows as `paid` in the studio. Exercise partial and full refunds, order retries, and delayed webhooks in test mode before considering live transactions.
 
-Sold online: Move With Ease, The Mindful Reset, Yoga Foundations. Server prices are in the
-`product` table (paise). Keep them equal to the prices in `brand.ts`. Monthly and private
-sessions remain enquiries. Start refunds in Razorpay or enable the studio controls below. Signed processed events update the order summary. Full refunds revoke access from that purchase. Partial refunds retain it. Other valid access such as a member pass still applies.
+Online checkout covers three lesson programmes and personal coaching. Prices are stored in paise in PostgreSQL. The owner edits them in rupees under Brand & website. Membership checkout is available from the signed-in student space when a matching plan is configured. Start refunds in Razorpay or enable the studio controls below. Signed processed events update the order summary. Full refunds revoke access from that purchase. Partial refunds retain it. Other valid access such as a member pass still applies.
 
 ### Payment reports
 
@@ -51,17 +49,13 @@ Students can print a payment acknowledgement from Purchases after capture. It sh
 
 ## Customise for a client
 
-- Content, prices, schedule, batches, photos: `frontend/src/app/brand.ts`
-- Colours and fonts: the tokens at the top of `frontend/src/styles.css`
-- Photos: put files in `frontend/public/photos/` and set their paths in `brand.ts`
-- Page titles (`app.routes.ts`), `index.html` metadata, the policy text and some
-  copy in `home.html` still contain the demo brand. Edit these in source. Live studio edits the homepage introduction, biography and social links after hydration.
+Use the [client setup checklist](docs/CLIENTS.md). Give each instructor a separate deployment, database, media directory, hostname and provider accounts. The live owner dashboard at /admin provides Brand & website for public settings and Live studio for copy, classes, passes and lessons. The standalone demo remains read-only for client settings.
 
 ## Student and instructor walkthrough
 
 1. Run the frontend alone to see sample bookings at `/student-login`. Demo changes stay in memory. Run Compose to exercise persistent registrations, payments and scheduling.
 2. Copy `.env.example` to `.env`. Set unique database and admin passwords and configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and MAIL_FROM with a STARTTLS mailbox. Keep secrets off GitHub. Recreate the backend after changing settings. Without SMTP, student sign-in is unavailable. No bypass code is provided.
-3. In `/admin` open Live studio. Publish a free class with an India date and time, duration, capacity and a Google Meet or Zoom link. The instructor creates the meeting separately. Use distinct meeting links for each class. The weekly schedule and challenge are separate.
+3. In `/admin` open Live studio. Publish a free class with an India date and time, duration, capacity and a Google Meet or Zoom link. Generate a Google Meet link if configured, or supply an existing meeting URL. Use distinct meeting links for each class. The weekly schedule and challenge are separate.
 4. Use a test inbox to sign in at `/student-login`. Codes last ten minutes with five attempts and a one-minute resend delay. Session tokens are tab-scoped for eight hours. Sign out to revoke the token. Restarting the single backend invalidates pending codes.
 5. Book with two test accounts on a one-seat class. Check confirmation, waitlist, cancellation, promotion and rescheduling. Verify the downloaded calendar entry. Refresh to see the join button from 15 minutes before start through the scheduled end. Check attendance from the roster after start.
 6. Publish a lesson in Live studio. Use the same email as a paid test order or grant a manual pass. Essential covers Yoga Foundations. Signature and Private include all lessons. The expiry is inclusive in India. Check renewal reminders, revocation and lesson progress. Completion certificates are self-reported and printable from the browser.
@@ -75,6 +69,6 @@ See [the operator guide](docs/STUDIO-RELEASE.md) for private appointments, hoste
 ## Boundaries before client launch
 
 - Use a test deployment and test keys. Validate real email delivery, payment capture and refunds, mobile layouts, accessibility, performance, backups, data deletion and client policy text before accepting customers.
-- One-time checkout and monthly mandates are separate. Private invitations do not charge a fee. There are no tax invoices, automatic meeting creation or video transcoding. External links are shareable.
+- One-time checkout and recurring mandates are separate. Private sessions can require a prepaid credit. Printable invoices record payments and exclude tax calculations. External links are shareable.
 - Email is the account identifier. Check the checkout address carefully. Old purchases without an address need manual reconciliation. Keep automated reminders disabled until recipient consent and message templates have been verified.
-- The instructor has a single Basic-auth account. Add staff roles, stronger admin authentication and an operational retention policy before wider use. Replace demo credentials, stories, pricing, images and copy with approved material.
+- Require owner email verification and create individual staff accounts. Review retention, backup recovery and client content before launch.

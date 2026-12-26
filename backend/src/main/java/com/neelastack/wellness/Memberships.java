@@ -37,14 +37,18 @@ class Memberships {
         long rupees=Long.parseLong(settings.getOrDefault("monthly_"+name,String.valueOf(prices.get(name)/100)));
         return (int)((rupees*months*(months==3?92:months==12?83:100)+50)/100)*100;
     }
-    Map<String,Object> info(String email) {
+    @GetMapping("/options")
+    List<Map<String,Object>> options(){
         var settings=profile.read().fields();
         List<Map<String,Object>> offerings=new ArrayList<>();
         for(int months:List.of(1,3,12)) for(String name:List.of("Essential","Signature","Private")){
             if(provider.enabled() && planId(name,months).matches("plan_[A-Za-z0-9]+"))
                 offerings.add(Map.of("plan",name,"amount",rate(name,months,settings),"months",months));
         }
-        return Map.of("options",offerings,"contracts",db.queryForList("""
+        return offerings;
+    }
+    Map<String,Object> info(String email) {
+        return Map.of("options",options(),"contracts",db.queryForList("""
             SELECT id,plan,months,state,ending,amount,CASE WHEN state='created' THEN checkout END AS checkout
             FROM recurring WHERE email=? AND state NOT IN ('completed','expired','cancelled')
             """,email),"charges",db.queryForList("""

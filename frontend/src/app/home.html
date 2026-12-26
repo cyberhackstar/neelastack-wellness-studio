@@ -169,11 +169,15 @@
         <h3>{{ p.name }}</h3>
         <p class="price">{{ price(p.monthly) }}<small> / {{ cycle().months === 1 ? 'month' : cycle().months + ' months' }}</small></p>
         <ul>@for (i of p.items; track i) { <li>{{ i }}</li> }</ul>
-        <button class="btn" (click)="reg.open(p.name + ' membership')">Choose {{ p.name }}</button>
+        @if(available(p.name)){
+          <a class="btn" routerLink="/student-login" [queryParams]="{plan:p.name,months:cycle().months}">Choose {{ p.name }}</a>
+        } @else {
+          <button class="btn" (click)="reg.open(p.name + ' membership · ' + cycle().label)">Enquire about {{ p.name }}</button>
+        }
       </article>
     }
   </div>
-  <p class="note">These buttons send enquiries only. <a class="link" routerLink="/student-login">Sign in</a> to see available monthly, quarterly and annual subscriptions.</p>
+  <p class="note">Enquiries are free. Recurring payments require approval at checkout. <a class="link" routerLink="/student-login">Sign in</a> to see available monthly, quarterly and annual subscriptions.</p>
 </section>
 
 <section class="wrap block faq">

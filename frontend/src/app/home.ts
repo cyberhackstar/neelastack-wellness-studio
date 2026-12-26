@@ -45,10 +45,13 @@ export class Home {
   section(kind:string){return this.editorial().filter(b=>b.kind===kind);}
   dates=signal<Session[]>([]);
   when=when;
+  offerings=signal<{plan:string;months:number}[]>([]);
+  available(name:string){return this.offerings().some(o=>o.plan===name && o.months===this.cycle().months);}
   datesFailed=signal(false);
   constructor() {
     // Clock-dependent values run in the browser so prerendered HTML never goes stale.
     afterNextRender(() => {
+      if(environment.live)void api<{plan:string;months:number}[]>('GET','/api/student/membership/options').then(v=>this.offerings.set(v)).catch(()=>{});
       void this.loadSchedule();
       void blocks().then(data=>this.editorial.set(data)).catch(()=>{});
       void content().then(v=>this.copy.set(v)).catch(()=>{});

@@ -15,7 +15,7 @@
       @if(item[2]==='textarea'){
         <textarea rows="5" [name]="item[0]" [(ngModel)]="fields[item[0]]" maxlength="4000"></textarea>
       } @else {
-        <input [type]="item[2]||'text'" [name]="item[0]" [(ngModel)]="fields[item[0]]" [required]="item[2]!=='url'" [min]="10" [max]="item[0]==='minutes'?180:999999">
+        <input [attr.name]="item[0]" [type]="item[2]||'text'" [name]="item[0]" [(ngModel)]="fields[item[0]]" [required]="item[2]!=='url'" [attr.min]="item[2]==='number'?10:null" [attr.max]="item[2]==='number'?(item[0]==='minutes'?180:999999):null">
       }</label>
     }
     </div>

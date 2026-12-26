@@ -26,6 +26,7 @@ import org.springframework.test.context.DynamicPropertySource;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "ADMIN_PASSWORD=test-only", "REFUNDS_ENABLED=true","PLAN_ESSENTIAL=plan_demo",
+            "PLAN_ESSENTIAL_QUARTERLY=plan_quarter","PLAN_ESSENTIAL_ANNUAL=plan_year",
             "app.rate-limit-per-minute=1000",
             "app.razorpay.key-id=rzp_test_fake",
             "app.razorpay.key-secret=fake-secret",
@@ -56,7 +57,15 @@ class PaymentTest {
             String path = exchange.getRequestURI().getPath();
             String reply=switch(path) {
                 case "/v1/plans/plan_demo" -> "{\"period\":\"monthly\",\"interval\":1,\"item\":{\"amount\":99900,\"currency\":\"INR\"}}";
-                case "/v1/subscriptions" -> "{\"plan_id\":\"plan_demo\",\"id\":\"sub_test\",\"short_url\":\"https://rzp.io/rzp/sample\"}";
+                case "/v1/plans/plan_quarter" -> "{\"period\":\"quarterly\",\"interval\":1,\"item\":{\"amount\":275700,\"currency\":\"INR\"}}";
+                case "/v1/plans/plan_year" -> "{\"period\":\"yearly\",\"interval\":1,\"item\":{\"amount\":995000,\"currency\":\"INR\"}}";
+                case "/v1/subscriptions" -> {
+                    String body=new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);
+                    String plan=body.contains("plan_year")?"plan_year":body.contains("plan_quarter")?"plan_quarter":"plan_demo";
+                    int expected=plan.equals("plan_year")?2:plan.equals("plan_quarter")?4:12;
+                    if(!body.contains("\"total_count\":"+expected))yield "{}";
+                    yield "{\"plan_id\":\""+plan+"\",\"id\":\"sub_test\",\"short_url\":\"https://rzp.io/rzp/sample\"}";
+                }
                 case "/v1/subscriptions/sub_test/cancel" -> "{\"id\":\"sub_test\",\"status\":\"cancelled\"}";
                 case "/v1/orders" -> "{\"id\":\"order_TEST1\"}";
                 case "/v1/orders/order_TEST1/payments" -> "{\"items\":["+PAYMENT.replace("captured",paymentStatus)+"]}";
@@ -109,6 +118,21 @@ class PaymentTest {
             request.header("X-Razorpay-Signature", signature);
         }
         return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test @org.springframework.transaction.annotation.Transactional
+    void referralRewardFollowsOptInAndRefunds(){
+        jdbc.update("INSERT INTO referral(email,code) VALUES('guide@example.com','invite')");
+        String query="SELECT count(*) FROM lesson_access WHERE email='guide@example.com' AND slug='yoga-foundations'";
+        for(int i=1;i<=3;i++)jdbc.update("""
+            INSERT INTO payment_order(order_id,slug,amount,name,phone,email,status,payment_id,referrer)
+            VALUES (?,'mindful-reset',79900,'Test','123',?,'paid',?,'invite')
+            ""","order_r"+i,i+"@example.com","pay_r"+i);
+        assertEquals(0,jdbc.queryForObject(query,Integer.class));
+        jdbc.update("UPDATE studio_profile SET settings=jsonb_build_object('rewards','yes')");
+        assertEquals(1,jdbc.queryForObject(query,Integer.class));
+        jdbc.update("INSERT INTO settled_refund(refund_id,payment_id,amount) VALUES('rfnd_1','pay_r1',79900)");
+        assertEquals(0,jdbc.queryForObject(query,Integer.class));
     }
 
     @Test void quotesAndInvoiceAreServerOwned() throws Exception {
@@ -271,6 +295,21 @@ class PaymentTest {
         }
         assertEquals(1,sent.get());
         assertEquals(10000,jdbc.queryForObject("SELECT refunded FROM purchase_summary",Integer.class));
+    }
+
+    @Test void quarterlyAndAnnualMandatesUseMatchingPlanAndTotal(){
+        String email="cycles@example.com";
+        jdbc.update("insert into student_session values (?,?,now()+interval '1 hour')",StudentAccess.hash("cycles"),email);
+        try{
+            for(int months:new int[]{3,12}){
+                int amount=months==3?275700:995000;
+                org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                    ()->memberships.begin("cycles",new Memberships.Choice("Essential",amount-1,true,months)));
+                memberships.begin("cycles",new Memberships.Choice("Essential",amount,true,months));
+                assertEquals(months,jdbc.queryForObject("SELECT months FROM recurring WHERE email=?",Integer.class,email));
+                jdbc.update("DELETE FROM recurring WHERE email=?",email);
+            }
+        }finally{jdbc.update("DELETE FROM student_session WHERE email=?",email);}
     }
 
     @Test void recurringAccessRequiresVerifiedCaptureAndSurvivesCancellationUntilEnd() throws Exception {

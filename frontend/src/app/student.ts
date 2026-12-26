@@ -20,6 +20,8 @@ export class Student {
   note=signal('');
   moving=signal<number|undefined>(undefined);
   cancelling=signal(0);
+  requestedPlan=inject(ActivatedRoute).snapshot.queryParamMap.get('plan');
+  requestedMonths=Number(inject(ActivatedRoute).snapshot.queryParamMap.get('months'));
   selected=Number(inject(ActivatedRoute).snapshot.queryParamMap.get('class'));
   when=when; calendar=calendar; localTime=localTime; money=(value:number)=>(value/100).toLocaleString('en-IN',{style:'currency',currency:'INR'}); future=future;
   clock=signal(Date.now());

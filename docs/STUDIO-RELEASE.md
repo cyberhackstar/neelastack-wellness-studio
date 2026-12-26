@@ -4,15 +4,15 @@ The frontend-only demo stays offline for billing, media and messaging. Use the C
 
 ## Private bookings and recordings
 
-In Live studio enter the invited student's sign-in email on a class. Capacity is one. A blank invitation email makes the date public. Verify that only the intended student sees and can accept the invitation. Publish a second private slot to offer a different time. No private fee is taken automatically. All dated sessions share one instructor calendar. The separate informational weekly timetable does not block dates.
+In Live studio enter the invited student's sign-in email on a class. Capacity is one. A blank invitation email makes the date public. Verify that only the intended student sees and can accept the invitation. Publish a second private slot to offer a different time. A prepaid invitation requires one unused personal coaching purchase on that email. Students accept the invitation separately. All dated sessions share one instructor calendar. The separate informational weekly timetable does not block dates.
 
 Mount a dedicated MEDIA_DIRECTORY containing only approved MP4 files. Use a non-public directory outside the repository, readable by container UID 10001. Publish a lesson using a source such as `private:morning-flow.mp4`. Use letters, digits, underscores and hyphens without subdirectories. The server issues a two-hour Secure, HttpOnly playback cookie scoped to the lesson. Serve over HTTPS and bypass all proxy caching for /api/. Range requests check the session and entitlement. Revoking a pass blocks new requests unless another entitlement still applies. Previously downloaded or buffered media cannot be recalled. This is not DRM.
 
 Verify seeking, expiry, sign-out and revocation. Test in the Instagram browser on a real phone before selling a course.
 
-## Monthly billing
+## Recurring billing
 
-Leave PLAN_ESSENTIAL, PLAN_SIGNATURE and PLAN_PRIVATE empty to disable new mandates. To offer a plan, configure its matching Razorpay test-mode plan ID. Use a one-month interval with INR 999, 1999 or 4999 respectively. These are demo prices. Keep provider and application pricing in sync. A new monthly subscription requests up to 12 charges and a checkout link valid for one day. Quarterly and annual selections are enquiries.
+Use [the client checklist](CLIENTS.md) for plan configuration, checkout periods and prices. Leave unused plan IDs empty. Subscription checkout links expire after one day.
 
 In addition to the README payment webhooks, enable subscription.authenticated, subscription.activated, subscription.charged, subscription.pending, subscription.halted, subscription.cancelled, subscription.completed and other available terminal events. Use the same signed webhook endpoint. Confirm that the current account returns a hosted checkout link. Do not publish that URL. The signed charge must match the subscription, plan, expected amount and currency to grant access. A full processed refund ends that charge's entitlement. Manual passes remain independent.
 
