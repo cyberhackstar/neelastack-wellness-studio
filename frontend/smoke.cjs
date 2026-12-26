@@ -55,5 +55,8 @@ const { mkdirSync } = require('node:fs');
     assert.equal((await download).suggestedFilename(),'studio-payments.csv');
     assert.deepEqual(errors,[]);
     console.log('Mobile and desktop demo smoke checks passed');
+    if(process.env.GITHUB_ACTIONS==='true'){
+      require('node:child_process').execFileSync('bash',[require('node:path').resolve(__dirname,'../platform/check.sh')],{stdio:'inherit'});
+    }
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

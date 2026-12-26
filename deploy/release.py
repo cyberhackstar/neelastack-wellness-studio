@@ -71,6 +71,21 @@ def main():
     env={k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR")}
     config=json.loads(subprocess.check_output(cmd+["config","--format","json"],env=env))
     port=validate(config,args.stage)
+    settings=config["services"]["backend"]["environment"]
+    domain=None
+    if settings.get("MANAGED_STUDIO"):
+        require(args.stage=="production" and args.studio==settings["MANAGED_STUDIO"],"Managed identity mismatch")
+        cmd[4:4]=["-f","deploy/managed.yml"]
+        config=json.loads(subprocess.check_output(cmd+["config","--format","json"],env=env))
+        binding=next(m for m in config["services"]["backend"]["volumes"] if m["target"]=="/licence")
+        directory=Path(binding["source"]).resolve()
+        require(binding.get("read_only") and directory.name==args.studio and directory.parent.name=="studios",
+                "Use the studio's private policy directory")
+        policy=json.loads((directory/"policy.json").read_text())
+        domain=policy["domain"]
+        require(policy["slug"]==args.studio and policy["port"]==port and
+                policy["email"]==settings["ADMIN_EMAIL"].lower() and settings["PUBLIC_SITE_URL"]=="https://"+domain,
+                "Deployment does not match registered studio")
     media=Path(next(m["source"] for m in config["services"]["backend"]["volumes"] if m["target"]=="/media")).resolve()
     if args.studio:
         require(media!=Path("/") and media!=(Path.cwd()/"private-media").resolve(), "Use a dedicated media folder for this client")
@@ -83,7 +98,8 @@ def main():
     for _ in range(40):
         try:
             for endpoint in ("/api/practice","/api/editorial","/api/products"):
-                with urllib.request.urlopen(base+endpoint,timeout=4) as response:
+                request=urllib.request.Request(base+endpoint,headers={"Host":domain} if domain else {})
+                with urllib.request.urlopen(request,timeout=4) as response:
                     if not isinstance(json.load(response),list):
                         raise ValueError("Invalid response")
             print("API smoke checks passed")

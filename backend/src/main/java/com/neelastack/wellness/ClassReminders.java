@@ -9,11 +9,12 @@ import static org.springframework.http.HttpStatus.*;
 
 @RestController
 class ClassReminders {
-    @org.springframework.beans.factory.annotation.Autowired private StudioLicence licence;
+    private final StudioLicence licence;
     private final JdbcTemplate db;
     private final StudentAccess access;
     private final BrowserPush sender;
-    ClassReminders(JdbcTemplate db,StudentAccess access,BrowserPush sender){
+    ClassReminders(JdbcTemplate db,StudentAccess access,BrowserPush sender,StudioLicence licence){
+        this.licence=licence;
         this.db=db;this.access=access;this.sender=sender;
     }
     @GetMapping("/api/student/push")

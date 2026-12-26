@@ -42,7 +42,7 @@ class PracticeTest {
     @Test @org.springframework.transaction.annotation.Transactional
     void pushRemindersAreOptInAndDeduplicated() throws Exception {
         var gateway=org.mockito.Mockito.mock(BrowserPush.class);
-        var reminders=new ClassReminders(db,access,gateway);
+        var reminders=new ClassReminders(db,access,gateway,licence);
         String url="https://fcm.googleapis.com/fcm/send/fixture";
         assertFalse(BrowserPush.allowed("https://fcm.googleapis.com@example.org/fcm/send/fixture"));
         assertFalse(BrowserPush.allowed("https://localhost/fcm/send/fixture"));
@@ -73,6 +73,7 @@ class PracticeTest {
         assertEquals(0L,request.bodyPublisher().orElseThrow().contentLength());
     }
 
+    @Autowired StudioLicence licence;
     @Autowired StudentPractice routine;
     @Test @org.springframework.transaction.annotation.Transactional
     void dailyPracticeAndReviewsBelongToTheStudent(){
