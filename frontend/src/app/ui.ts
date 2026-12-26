@@ -10,7 +10,10 @@ import { challengeIcs } from './logic';
   host: { class: 'art' },
   template: `
     @if (photo()) {
-      <img [src]="photo()" [alt]="alt()" width="1200" height="1500" [attr.loading]="eager() ? 'eager' : 'lazy'" />
+      <img [src]="photo()" [alt]="alt()" [attr.srcset]="small() ? small() + ' 640w, ' + photo() + ' 1122w' : null"
+           [attr.sizes]="small() ? '(min-width: 900px) 55vw, 100vw' : null"
+           [attr.fetchpriority]="eager() ? 'high' : 'auto'"
+           [attr.loading]="eager() ? 'eager' : 'lazy'" />
     } @else {
       <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <rect width="400" height="500" fill="var(--sand)" />
@@ -36,6 +39,7 @@ import { challengeIcs } from './logic';
 export class Art {
   scene = input<Scene>('sit');
   photo = input('');
+  small = input('');
   alt = input('');
   eager = input(false);
 }

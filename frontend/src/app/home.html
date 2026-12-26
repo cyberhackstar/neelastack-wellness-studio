@@ -10,7 +10,7 @@
     <p class="note">Beginner friendly · {{ brand.languages }} · Starts {{ brand.challenge.startLabel }}</p>
   </div>
   <div class="hero-media">
-    <app-art scene="sit" [photo]="brand.photos.hero" [alt]="brand.instructor + ' practising yoga'" [eager]="true" />
+    <app-art scene="sit" [photo]="brand.photos.hero" [small]="brand.photos.heroSmall" [alt]="brand.instructor + ' practising yoga'" [eager]="true" />
     @if (next(); as n) {
       <p class="next"><span>Next live session</span><strong>{{ n.name }}</strong>{{ n.when }} · {{ n.time }} IST</p>
     }
@@ -22,7 +22,7 @@
   <div class="needs" role="group" aria-label="Choose what you need">
     @for (n of needs; track n.id) {
       <button [attr.aria-pressed]="need() === n.id" (click)="need.set(n.id)">
-        <app-art [scene]="n.art" /><span>{{ n.label }}</span>
+        <app-art [scene]="n.art" [photo]="n.photo" /><span>{{ n.label }}</span>
       </button>
     }
   </div>
@@ -73,7 +73,7 @@
     <p class="lead">Your guide to a more mindful way of moving.</p>
     <p>I began practising to find a quieter part of my day. My classes are slow, clear and kind: you move as far as feels right, and rest whenever you like.</p>
     <p>I teach in {{ brand.languages }}.</p>
-    <p class="note">Sample biography. Add the instructor's real qualifications, experience and social links here before launch.</p>
+    <p class="note">Demo studio · Fictional instructor and AI-generated photography.</p>
     <p class="sign">{{ brand.firstName }}</p>
   </div>
 </section>
