@@ -32,7 +32,7 @@ export function loadCheckout(): Promise<Checkout> {
         } @else if (state() === 'pending') {
           <p role="status"><strong>Payment is being confirmed.</strong> Please do not pay again. We will update your order once the bank confirms.</p>
         } @else if (!open()) {
-          <button class="btn" (click)="open.set(true)">{{ live ? 'Buy for ' + inr(p.price / 100) : 'Try demo checkout' }}</button>
+          <button class="btn" (click)="open.set(true)">{{ live ? 'Buy for ' + inr((quoted() ?? p.price) / 100) : 'Try demo checkout' }}</button>
         } @else {
           <form [formGroup]="form" (ngSubmit)="pay()" novalidate>
             <label>Full name<input formControlName="name" autocomplete="name" /></label>

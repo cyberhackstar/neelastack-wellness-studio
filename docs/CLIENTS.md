@@ -29,7 +29,7 @@ Set only the Razorpay plan IDs you intend to sell. Monthly keys are PLAN_ESSENTI
 
 One-time coupon codes are reusable through the selected India date. They do not discount subscriptions. A paid private slot needs an invitation and one fully paid coaching order on the same email. Buy the credit and then accept the invitation. Cancellations before the start release the credit. Check booked sessions manually before refunding. Full refunds revoke paid access. New captures generate printable payment invoices. Arrange separate tax invoicing where required.
 
-Referral rewards are off by default. When enabled, three distinct referred buyer emails with unrefunded one-time orders unlock the introductory course. This counts addresses, not independently verified people. For campaign reporting append ?utm_source=instagram&utm_campaign=morning to the link. Traffic is approximate and tab-scoped. Conversion measures paid orders over created one-time orders. Review your analytics disclosure before enabling marketing.
+Referral rewards are off by default. When enabled, the owner sets a target of 1–20 distinct referred buyer emails (default 3). Qualifying referrals with unrefunded one-time orders unlock the introductory course. This counts addresses, not independently verified people. For campaign reporting append ?utm_source=instagram&utm_campaign=morning to the link. Traffic is approximate and tab-scoped. Conversion measures paid orders over created one-time orders. Review your analytics disclosure before enabling marketing.
 
 For Google Meet configure MEET_CLIENT_ID, MEET_CLIENT_SECRET and MEET_REFRESH_TOKEN for the instructor with meetings.space.created scope. Use Generate Google Meet link before publishing. Each request creates a space. Zoom URLs can be pasted. Confirm WhatsApp opt-in and delivery using the [operator guide](STUDIO-RELEASE.md).
 
@@ -94,3 +94,13 @@ Set PUSH_CONTACT to a monitored address such as `mailto:studio@example.org`. Lea
 On HTTPS use a personal device and enable Class reminders after login. On iPhone open the installed Home Screen app. Supported hosts are fcm.googleapis.com, updates.push.services.mozilla.com and web.push.apple.com. Notifications use the browser language and omit names, class titles and meeting URLs. They continue after sign-out until disabled. Turning reminders off removes all of that student's devices from the server.
 
 Before rollout, use a test account to book a class 20 minutes ahead, close the app and verify one reminder in the final 15 minutes. Tap it and confirm the student space opens. Disable alerts, repeat with another session and verify silence. Check a cancellation and a waitlist place too. Delivery is best effort. The server claims each device, booking and start time before sending and does not retry uncertain deliveries.
+
+## Instagram promotions
+
+In owner settings, open Discounts and campaign performance to create an optional coupon. Codes are reusable for any one-time purchase. Publishing a coupon makes the code public. Disabling a code removes its linked campaigns, so unpublish a card instead if you want to keep it for later.
+
+In Instagram campaigns and referral rewards, enter a unique lowercase tag, headline and optional caption. Choose the free challenge or a programme. A programme coupon must be valid throughout the promotion. Choose inclusive India dates, tick Publish and save. Copy the resulting link to the Instagram bio or a Story. The app does not post to Instagram. Edit and clear Publish to pause. The tagged promotion appears first while active. Other active promotions remain visible. The checkout server rechecks the discount before creating an order.
+
+The last 30 days report groups visits, registrations, one-time checkouts, paid orders and revenue after refunds by source and campaign. Registration counts include enquiries. Repeat browsing with the same tags in one tab counts once until the tags change. Results are approximate and tags are supplied by the browser. Coupon paid-use counts span all dates. The reward target changes existing referral access immediately when enabled.
+
+In Automatic email follow-ups, the enquiry option offers a single opt-in message after 24 hours. A new registration, a changed lead stage, membership, paid order or student opt-out suppresses the reminder. Turning off the option clears queued enquiry reminders. Challenge and checkout reminders have separate switches. Review the studio's privacy notice and consent text before launch.
