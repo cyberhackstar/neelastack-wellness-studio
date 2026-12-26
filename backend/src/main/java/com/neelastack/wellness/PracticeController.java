@@ -63,13 +63,13 @@ class PracticeController {
             WHERE r.email=? AND r.state<>'cancelled' ORDER BY p.starts
             """,email),
             "orders",db.queryForList("""
-                SELECT o.order_id,p.name,o.amount,o.status,o.created_at FROM payment_order o
+                SELECT o.order_id,p.name,o.amount,o.refunded,o.display_status AS status,o.created_at FROM purchase_summary o
                 JOIN product p ON o.slug=p.slug WHERE lower(o.email)=? ORDER BY o.created_at DESC
                 """,email),
             "lessons",db.queryForList("""
                 SELECT l.*,p.name,c.lesson_id IS NOT NULL AS done FROM lesson l JOIN product p ON p.slug=l.slug
                 LEFT JOIN completion c ON c.lesson_id=l.id AND c.email=?
-                WHERE EXISTS (SELECT 1 FROM payment_order o WHERE o.slug=l.slug AND lower(o.email)=? AND o.status='paid')
+                WHERE EXISTS (SELECT 1 FROM purchase_summary o WHERE o.slug=l.slug AND lower(o.email)=? AND o.display_status IN ('paid','partial'))
                 ORDER BY l.slug,l.id
                 """,email,email));
     }
@@ -173,7 +173,7 @@ class PracticeController {
         String email=access.student(key);
         db.update("""
             INSERT INTO completion(lesson_id,email) SELECT l.id,? FROM lesson l WHERE l.id=? AND EXISTS
-            (SELECT 1 FROM payment_order o WHERE lower(o.email)=? AND o.status='paid' AND o.slug=l.slug)
+            (SELECT 1 FROM purchase_summary o WHERE lower(o.email)=? AND o.display_status IN ('paid','partial') AND o.slug=l.slug)
             ON CONFLICT DO NOTHING
             """,email,id,email);
     }

@@ -148,7 +148,7 @@ export const FAQS = [
   ['Can I change my batch?', 'Yes, subject to seats in the other batch.'],
   ['How do payments work?', 'Some programmes can be bought on their programme page through Razorpay. For others, send an enquiry.'],
   ['What is the refund policy?', 'See the Refund Policy linked in the footer. The demo text must be replaced before launch.'],
-  ['Can I cancel my membership?', 'Yes. Cancellation takes effect at the end of the paid period (demonstration policy).'],
+  ['Can I cancel my membership?', 'Contact the instructor about changes. Submitting an enquiry does not start a subscription.'],
 ];
 
 export const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');

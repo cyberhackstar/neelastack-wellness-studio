@@ -110,6 +110,7 @@ class PaymentTest {
 
     @Test
     void webhookNeedsASignatureAndTheRightAmountAndCanRepeat() throws Exception {
+        jdbc.update("DELETE FROM settled_refund");
         order();
         String event = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":"
                 + "{\"id\":\"pay_TEST1\",\"order_id\":\"order_TEST1\",\"amount\":79900}}}}";
@@ -121,5 +122,26 @@ class PaymentTest {
         assertEquals(200, post("/api/payments/webhook", event, signature).statusCode());
         assertEquals(200, post("/api/payments/webhook", event, signature).statusCode());
         assertEquals("paid", status());
+    }
+
+    @Test void refundsCanArriveBeforeCaptureAndRepeat() throws Exception {
+        jdbc.update("DELETE FROM settled_refund");
+        order();
+        String event = """
+            {"event":"refund.processed","payload":{"refund":{"entity":{"id":"rfnd_first",
+            "payment_id":"pay_TEST1","status":"processed","currency":"INR","amount":39950}}}}
+            """;
+        String url="/api/payments/webhook";
+        assertEquals(400,post(url,event,"forged").statusCode());
+        for(int i=0;i<2;i++) assertEquals(200,post(url,event,
+            Razorpay.sign("fake-webhook-secret",event.getBytes(StandardCharsets.UTF_8))).statusCode());
+        paymentStatus="captured";
+        post("/api/payments/verify",checkout(valid()),null);
+        String sql="SELECT display_status FROM purchase_summary";
+        assertEquals("partial",jdbc.queryForObject(sql,String.class));
+        String second=event.replace("rfnd_first","rfnd_second");
+        post(url,second,Razorpay.sign("fake-webhook-secret",second.getBytes(StandardCharsets.UTF_8)));
+        assertEquals("refunded",jdbc.queryForObject(sql,String.class));
+        jdbc.update("DELETE FROM settled_refund");
     }
 }

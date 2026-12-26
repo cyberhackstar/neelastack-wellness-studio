@@ -55,13 +55,25 @@
         @if (l.done) { <span>Completed</span> } @else { <button class="btn" [disabled]="busy()" (click)="complete(l.id)">Mark complete</button> }</div>
       </article>
     } @empty { <p>Published lessons appear here after payment. <a class="link" routerLink="/" fragment="programmes">Explore programmes</a></p> }
+    @for(course of certificates();track course.slug){
+      <button class="link" (click)="print(course.name)">Print completion certificate · {{ course.name }}</button>
+    }
+    @if(printing()){
+      <section class="certificate">
+        <p class="eyebrow">{{ brand.fullName }}</p>
+        <h1>Certificate of <em>completion</em></h1>
+        <p>{{ me.email }} has marked all published lessons complete in</p>
+        <h2>{{ printing() }}</h2>
+        <p>{{ brand.instructor }} · Self-reported participation, no professional accreditation</p>
+      </section>
+    }
     <h2>Practice history</h2>
     @for (s of history(); track s.id) {
       <article>{{ s.title }} · {{ when(s.starts) }} <strong>{{ s.cancelled ? 'Class cancelled' : s.state==='attended' ? 'Attended' : 'Ended' }}</strong></article>
     } @empty { <p>Completed classes will appear here.</p> }
     <h2>Purchases</h2>
     @for (o of me.orders; track o.order_id) {
-      <article><div>{{ o.name }} · {{ o.order_id }}<br>{{ when(o.created_at) }}</div><strong>{{ inr(o.amount/100) }} · {{ o.status }}</strong></article>
+      <article><div>{{ o.name }} · {{ o.order_id }}<br>{{ when(o.created_at) }}</div><strong>{{ money(o.amount) }} · {{ o.status }} @if(o.refunded){ · {{ money(o.refunded) }} refunded }</strong></article>
     } @empty { <p>No orders for this email.</p> }
   } @else if (live) {
     <div class="detail">

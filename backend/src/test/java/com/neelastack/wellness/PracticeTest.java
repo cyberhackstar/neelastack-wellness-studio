@@ -1,6 +1,11 @@
 package com.neelastack.wellness;
 
 import java.time.Instant;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.SimpleMailMessage;
+import org.mockito.ArgumentCaptor;
+import static org.mockito.Mockito.verify;
 import java.util.List;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
@@ -10,8 +15,26 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties={"ADMIN_PASSWORD=test-only"})
+@SpringBootTest(properties={"ADMIN_PASSWORD=test-only","studio.from=studio@example.com"})
 class PracticeTest {
+    @MockitoBean JavaMailSender mail;
+    @Test void codeIsSingleUseAndLogoutRevokesToken() {
+        String address="test@example.com";
+        var request=new StudentAccess.Login(address,null);
+        access.code(request);
+        assertThrows(ResponseStatusException.class,()->access.code(request));
+        var sent=ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail).send(sent.capture());
+        var code=sent.getValue().getText().substring(13,19);
+        var login=new StudentAccess.Login(address,code);
+        assertThrows(ResponseStatusException.class,()->access.verify(new StudentAccess.Login(address,"000000")));
+        String key=access.verify(login).get("key");
+        assertEquals(address,access.student(key));
+        assertThrows(ResponseStatusException.class,()->access.verify(login));
+        access.logout(key);
+        assertThrows(ResponseStatusException.class,()->access.student(key));
+    }
+
     @Autowired PracticeController api;
     @Autowired StudentAccess access;
     @Autowired JdbcTemplate db;

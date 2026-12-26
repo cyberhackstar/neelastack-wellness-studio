@@ -83,11 +83,11 @@
             <li>
               <div><strong>{{ o.name }}</strong> <span class="tag">{{ o.status }}</span>
                 <p>{{ o.slug }} · ₹{{ o.amount / 100 }}</p>
-                <p>{{ o.phone }} · {{ o.createdAt.slice(0, 10) }}</p></div>
+                <p>{{ o.orderId }} · {{ o.paymentId }}</p>@if(o.refunded){ <p>Refunded ₹{{ o.refunded / 100 }}</p> }<p>{{ o.phone }} · {{ o.createdAt.slice(0, 10) }}</p></div>
             </li>
           } @empty { <li>No payments yet.</li> }
         </ul>
-        <p class="note">"Pending" means no confirmed money. Check the Razorpay dashboard. Refunds are made there and are not shown here.</p>
+        <p class="note">"Pending" means no confirmed money. Check the Razorpay dashboard. Processed refunds appear after webhook delivery.</p>
       }
       @case ('seats') {
         <ul>

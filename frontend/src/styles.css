@@ -256,3 +256,11 @@
   .practice .tools { gap:.65rem; }
   .practice article > .btn { width:100%; }
 }
+
+.certificate { display:none; }
+@media print {
+  body:has(.certificate) * { visibility:hidden; }
+  body .certificate, body .certificate * { visibility:visible; }
+  .certificate { display:block; position:absolute; inset:0 0 auto; padding:4rem 2rem; border:2px solid var(--forest); text-align:center; }
+  .practice:has(.certificate) > :not(.certificate), body:has(.certificate) :is(header,footer) { display:none; }
+}

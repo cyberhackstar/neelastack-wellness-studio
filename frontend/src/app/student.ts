@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { environment } from '../environments/environment';
 import { ApiError, api } from './api';
-import { BRAND, inr } from './brand';
+import { BRAND } from './brand';
 import { Dashboard, Session, calendar, dashboard, future, localTime, reserve, student, when, withdraw } from './practice';
 
 @Component({
@@ -20,7 +20,7 @@ export class Student {
   moving=signal<number|undefined>(undefined);
   cancelling=signal(0);
   selected=Number(inject(ActivatedRoute).snapshot.queryParamMap.get('class'));
-  when=when; calendar=calendar; localTime=localTime; inr=inr; future=future;
+  when=when; calendar=calendar; localTime=localTime; money=(value:number)=>(value/100).toLocaleString('en-IN',{style:'currency',currency:'INR'}); future=future;
   clock=signal(Date.now());
   local=false;
   upcoming=computed(()=>this.data()?.bookings.filter(s=>!s.cancelled && Date.parse(s.starts)+s.minutes*60000>this.clock())??[]);
@@ -28,6 +28,18 @@ export class Student {
   options=computed(()=>this.data()?.dates.filter(s=>!this.upcoming().some(b=>b.id===s.id) && Date.parse(s.starts)>this.clock())
     .sort((a,b)=>Number(b.id===this.selected)-Number(a.id===this.selected))??[]);
   done=computed(()=>this.data()?.lessons.filter(s=>s.done).length??0);
+  certificates=computed(()=>{
+    const lessons=this.data()?.lessons??[];
+    return [...new Set(lessons.map(l=>l.slug))].flatMap(slug=>{
+      const group=lessons.filter(l=>l.slug===slug);
+      return group.every(l=>l.done)?[group[0]]:[];
+    });
+  });
+  printing=signal('');
+  print(title:string){
+    this.printing.set(title);
+    setTimeout(()=>window.print(),100);
+  }
   constructor() {
     const destroy=inject(DestroyRef);
     afterNextRender(()=>{

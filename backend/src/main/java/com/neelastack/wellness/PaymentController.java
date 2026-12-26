@@ -98,6 +98,19 @@ public class PaymentController {
         }
         JsonNode event = json.readTree(body);
         String type = event.path("event").asString("");
+        if (type.equals("refund.processed")) {
+            JsonNode refund = event.path("payload").path("refund").path("entity");
+            String id=refund.path("id").asString("");
+            String payment=refund.path("payment_id").asString("");
+            int amount=refund.path("amount").asInt(0);
+            if (!id.matches("rfnd_[a-zA-Z0-9]{1,50}") || !payment.matches("pay_[a-zA-Z0-9]{1,30}") ||
+                    amount<=0 || !"processed".equals(refund.path("status").asString("")) ||
+                    !"INR".equals(refund.path("currency").asString(""))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_refund");
+            }
+            db.sql("INSERT INTO settled_refund(refund_id,payment_id,amount) VALUES (?,?,?) ON CONFLICT DO NOTHING")
+                .params(id,payment,amount).update();
+        }
         if (type.equals("payment.captured") || type.equals("order.paid")) {
             JsonNode payment = event.path("payload").path("payment").path("entity");
             // Safe to repeat: Razorpay retries, and only a pending order changes.
@@ -108,14 +121,22 @@ public class PaymentController {
     @GetMapping("/api/admin/orders")
     List<Map<String, Object>> orders() {
         return db.sql("""
-                SELECT order_id AS "orderId", slug, amount, name, phone, status, created_at AS "createdAt"
-                FROM payment_order ORDER BY created_at DESC""").query().listOfRows();
+                SELECT order_id AS "orderId", payment_id AS "paymentId", slug, amount, refunded, name, phone, display_status AS status, created_at AS "createdAt"
+                FROM purchase_summary ORDER BY created_at DESC""").query().listOfRows();
     }
 
     private void markPaid(String orderId, String paymentId, int amount) {
         db.sql("""
-                UPDATE payment_order SET status = 'paid', payment_id = ?, paid_at = now()
-                WHERE order_id = ? AND amount = ? AND status = 'pending'""")
+                WITH captured AS (
+                    UPDATE payment_order SET status = 'paid', payment_id = ?, paid_at = now()
+                    WHERE order_id = ? AND amount = ? AND status = 'pending'
+                    RETURNING email,order_id,slug,payment_id,amount
+                )
+                INSERT INTO studio_mail(email,subject,message)
+                SELECT email,'Payment recorded','Order ' || order_id || ' · ' || slug ||
+                  '. Sign in with this address to check purchase status and published lessons.'
+                FROM captured WHERE email IS NOT NULL AND
+                  (SELECT coalesce(sum(amount),0) FROM settled_refund s WHERE s.payment_id=captured.payment_id)<captured.amount""")
                 .params(paymentId, orderId, amount)
                 .update();
     }
