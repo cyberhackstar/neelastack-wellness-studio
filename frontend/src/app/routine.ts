@@ -1,6 +1,7 @@
 import {Component,DestroyRef,inject,input,signal,OnChanges,SimpleChanges} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {Session} from './practice';
+import {Reminders} from './reminders';
 import {tr} from './preferences';
 
 interface Plan {goal:string;level:string;minutes:number;weekdays:string}
@@ -8,7 +9,7 @@ interface RoutineData {
   today:string; days:string[]; total:number; streak:number; best:number; plan:Plan[];
   notes:{day:string;entry:string}[]; reviews:{id:number;stars:number;comments:string}[];
 }
-@Component({selector:'app-routine',imports:[FormsModule],templateUrl:'./routine.html'})
+@Component({selector:'app-routine',imports:[FormsModule,Reminders],templateUrl:'./routine.html'})
 export class Routine implements OnChanges {
   token=input.required<string>();
   sessions=input.required<Session[]>();
@@ -40,15 +41,21 @@ export class Routine implements OnChanges {
       const res=await fetch('/api/student/routine',{headers,cache:'no-store'});
       if(!res.ok)throw Error();
       const data:RoutineData=await res.json();
-      if(!this.data()){
+      const initial=!this.data();
+      if(initial){
         if(data.plan.length)this.draft={...data.plan[0]};
         this.day=data.today;
       }
       this.data.set(data);
-      if(!path && !this.entry || path.startsWith('journal'))this.read();
+      if(initial || path.startsWith('journal'))this.read();
       if(path)this.status.set(remove?tr('Entry deleted','प्रविष्टि हटाई गई'):tr('Saved','सहेजा गया'));
     }catch{this.status.set(tr('Could not sync your practice. Please retry.','अभ्यास अपडेट नहीं हुआ। फिर कोशिश करें।'));}
     finally{this.busy.set(false);}
+  }
+  changeDay(next:string){
+    if(this.entry!==(this.data()?.notes.find(n=>n.day===this.day)?.entry??'') &&
+       !confirm(tr('Discard the unsaved entry?','बिना सहेजे प्रविष्टि हटाएँ?')))return;
+    this.day=next;this.read();
   }
   read(){this.entry=this.data()?.notes.find(n=>n.day===this.day)?.entry??'';}
   erase(){if(confirm(tr('Delete this entry?','यह प्रविष्टि हटाएँ?')))void this.load('journal/'+this.day,undefined,true);}

@@ -40,7 +40,19 @@ class ClassReminders {
     }
 
     // Claim before sending so restarts and overlapping workers cannot send the same alert twice.
+    private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicBoolean running=new java.util.concurrent.atomic.AtomicBoolean();
+    @jakarta.annotation.PreDestroy void stop(){worker.shutdownNow();}
     @Scheduled(fixedDelay=30000)
+    void tick(){
+        if(sender.publicKey().isBlank() || !running.compareAndSet(false,true))return;
+        worker.execute(()->{
+            try{remind();}
+            catch(RuntimeException e){log.warn("Reminder batch failed ({})",e.getClass().getSimpleName());}
+            finally{running.set(false);}
+        });
+    }
+
     void remind(){
         if(sender.publicKey().isBlank())return;
         var due=db.queryForList("""

@@ -74,3 +74,23 @@ The owner-only Today view shows scheduled classes, account lookup by email, expi
 **Optional reminders.** Brand & website → Automatic email follow-ups starts with both switches off. A configured mail sender and HTTPS public origin are required. Enabling a switch offers a separate unchecked choice on new forms. Checkout reminders become eligible after two hours. Challenge follow-ups become eligible fourteen days after the later of registration or scheduled start. The scheduler checks every five minutes. It excludes opt-outs and converted recipients and makes one send attempt per eligible record. An uncertain attempt is never automatically resent. A mail server acceptance does not prove delivery. Students can stop both optional follow-ups in their account without disabling receipts, sign-in or class notices. Disabling a switch clears outstanding schedules.
 
 Before launch verify one authorised test checkout, delayed capture, partial refund, pack cancellation, pause and resume, and replacement authorisation with test accounts. Confirm the mail provider, public URL and consent wording before enabling reminders.
+
+## Student practice and reminders
+
+The signed-in live student space offers a rolling weekly plan with confirmed sessions taking priority. Students can edit one private journal entry per India date and review attended classes after they finish. Reviews appear in instructor tools. Journal entries do not. Entries are text in Postgres, so restrict database and backup access. Language and theme stay on the device. Hindi covers navigation, homepage and student controls. Custom copy, some messages, checkout and administration retain their original language.
+
+Practice logs, newly recorded lesson completions and attended sessions count once per India date in total. Older completions without timestamps cannot be dated. Yesterday's streak remains current until today ends. Meditation uses on-screen prompts and does not mark attendance.
+
+### Optional browser alerts
+
+Generate one key pair per deployment in a private terminal with Node.js. Store the output only in the server environment file.
+
+```sh
+node -e "const {privateKey,publicKey}=require('node:crypto').generateKeyPairSync('ec',{namedCurve:'prime256v1'});console.log('PUSH_PUBLIC_KEY='+publicKey.export({type:'spki',format:'der'}).subarray(-65).toString('base64url')); console.log('PUSH_PRIVATE_KEY='+privateKey.export({type:'pkcs8',format:'der'}).toString('base64'))"
+```
+
+Set PUSH_CONTACT to a monitored address such as `mailto:studio@example.org`. Leave all three empty to disable. Recreate the backend after changes. Preserve keys across releases. Never put the private key in frontend settings or Git. Treat subscription endpoints as sensitive.
+
+On HTTPS use a personal device and enable Class reminders after login. On iPhone open the installed Home Screen app. Supported hosts are fcm.googleapis.com, updates.push.services.mozilla.com and web.push.apple.com. Notifications use the browser language and omit names, class titles and meeting URLs. They continue after sign-out until disabled. Turning reminders off removes all of that student's devices from the server.
+
+Before rollout, use a test account to book a class 20 minutes ahead, close the app and verify one reminder in the final 15 minutes. Tap it and confirm the student space opens. Disable alerts, repeat with another session and verify silence. Check a cancellation and a waitlist place too. Delivery is best effort. The server claims each device, booking and start time before sending and does not retry uncertain deliveries.

@@ -40,15 +40,16 @@
     <summary>{{tr('Private journal','निजी डायरी')}}</summary>
     <p>{{tr('Only visible in your student account.','सिर्फ़ आपके विद्यार्थी खाते में दिखाई देगा।')}}</p>
     <form (ngSubmit)="load('journal',{day,entry})">
-      <label>{{tr('Entry date','तारीख')}}<input type="date" name="day" [max]="r.today" [disabled]="busy()" [ngModel]="day" (ngModelChange)="day=$event;read()"></label>
+      <label>{{tr('Entry date','तारीख')}}<input type="date" name="day" [max]="r.today" [disabled]="busy()" [value]="day" #dateField (change)="changeDay(dateField.value);dateField.value=day"></label>
       <label>{{tr('How do you feel?','कैसा महसूस कर रहे हैं?')}}<textarea name="entry" rows="4" maxlength="1500" [disabled]="busy()" [(ngModel)]="entry"></textarea></label>
       <button class="btn" [disabled]="busy()||!entry.trim()||!day||day>r.today">{{tr('Save entry','सहेजें')}}</button>
     </form>
     @for(n of r.notes;track n.day){
-      <button class="link" [disabled]="busy()" (click)="day=n.day;read()">{{n.day}}</button>
+      <button class="link" [disabled]="busy()" (click)="changeDay(n.day)">{{n.day}}</button>
       @if(n.day===day){<button class="link" [disabled]="busy()" (click)="erase()">{{tr('Delete entry','प्रविष्टि हटाएँ')}}</button>}
     }
   </details>
+  <app-reminders [token]="token()" />
   @if(eligible().length){
     <details>
       <summary>{{tr('Class feedback','कक्षा पर प्रतिक्रिया')}}</summary>

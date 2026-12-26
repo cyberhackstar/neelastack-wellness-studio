@@ -1,3 +1,4 @@
+import {tr} from './preferences';
 import { Block, blocks, content, defaults, listDates, Session, when } from './practice';
 import { Component, DestroyRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -13,6 +14,7 @@ import { Art, Registration } from './ui';
   templateUrl: './home.html',
 })
 export class Home {
+  tr=tr;
   protected readonly brand = BRAND;
   protected readonly needs = NEEDS;
   protected readonly programmes = PROGRAMMES;
