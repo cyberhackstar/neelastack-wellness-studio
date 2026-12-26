@@ -68,9 +68,13 @@ Students can print a payment acknowledgement from Purchases after capture. It sh
 7. Check queued confirmations, reminders and cancellations. Mail delivery runs once per minute on one backend and retries failed deliveries up to five times. Inspect the failed count in Live studio. Do not enable SMTP on a database with old test messages unless the recipients are approved.
 8. Leave PUBLIC_SITE_URL empty in previews. Set it to the final HTTPS origin and rebuild the web image to generate sitemap.xml, robots.txt, social image URLs, canonical tags and structured data. Inspect the output before indexing.
 
+## Studio operations and release
+
+See [the operator guide](docs/STUDIO-RELEASE.md) for private appointments, hosted MP4 files, monthly billing, WhatsApp, content controls and isolated deployments.
+
 ## Boundaries before client launch
 
 - Use a test deployment and test keys. Validate real email delivery, payment capture and refunds, mobile layouts, accessibility, performance, backups, data deletion and client policy text before accepting customers.
-- Payments are one-time. Passes are assigned manually. Recurring billing, tax invoices, private coaching availability and integrated video hosting are not included. External lesson URLs can be shared outside the portal.
-- Email is the account identifier. Check the checkout address carefully. Old purchases without an address need manual reconciliation. WhatsApp is a contact link only.
+- One-time checkout and monthly mandates are separate. Private invitations do not charge a fee. There are no tax invoices, automatic meeting creation or video transcoding. External links are shareable.
+- Email is the account identifier. Check the checkout address carefully. Old purchases without an address need manual reconciliation. Keep automated reminders disabled until recipient consent and message templates have been verified.
 - The instructor has a single Basic-auth account. Add staff roles, stronger admin authentication and an operational retention policy before wider use. Replace demo credentials, stories, pricing, images and copy with approved material.

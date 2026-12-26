@@ -1,0 +1,87 @@
+"""Validate a Compose release without echoing secrets. Apply only with an explicit flag."""
+import argparse
+import json
+import os
+import re
+import subprocess
+import time
+import urllib.request
+from pathlib import Path
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def validate(config, stage):
+    services = config["services"]
+    web = services["web"]
+    api = services["backend"]
+    env = api["environment"]
+    prod = stage == "production"
+    for name in ("ADMIN_PASSWORD", "DB_PASSWORD"):
+        require(len(env[name]) >= 20, name + " needs at least 20 characters")
+    require(env["ADMIN_PASSWORD"] != env["DB_PASSWORD"], "Set different database and admin passwords")
+    require(all(env.get(k) for k in ("SMTP_HOST","SMTP_USER","SMTP_PASSWORD","MAIL_FROM")),
+            "Configure SMTP for student login")
+    for key in ("REFUNDS_ENABLED","RECONCILE_ENABLED","WA_ENABLED"):
+        require(env.get(key) in ("true","false",None,""), "Invalid switch " + key)
+    plans = [env[key] for key in ("PLAN_ESSENTIAL","PLAN_SIGNATURE","PLAN_PRIVATE") if env.get(key)]
+    require(all(re.fullmatch(r"plan_[A-Za-z0-9]+", p) for p in plans) and len(set(plans)) == len(plans),
+            "Use unique Razorpay plan IDs")
+    if plans or any(env.get(k) for k in ("RAZORPAY_KEY_ID","RAZORPAY_KEY_SECRET","RAZORPAY_WEBHOOK_SECRET")) or any(
+            env.get(k)=="true" for k in ("REFUNDS_ENABLED","RECONCILE_ENABLED")):
+        require(env.get("RAZORPAY_KEY_ID","").startswith("rzp_live_" if prod else "rzp_test_"),
+                "Razorpay mode does not match release stage")
+        require(env.get("RAZORPAY_KEY_SECRET") and len(env.get("RAZORPAY_WEBHOOK_SECRET",""))>=32,
+                "Missing payment key secret or short webhook secret")
+    if env.get("WA_ENABLED")=="true":
+        require(all(env.get(k) for k in ("WA_TOKEN","WA_PHONE_ID","WA_TEMPLATE","WA_LANGUAGE","WA_GRAPH_VERSION")),
+                "WhatsApp configuration incomplete")
+        require(re.fullmatch(r"v[0-9]+[.][0-9]+",env["WA_GRAPH_VERSION"]) and env["WA_PHONE_ID"].isdigit()
+                and re.fullmatch("[a-z0-9_]+",env["WA_TEMPLATE"]) and re.fullmatch("[a-z]{2}(_[A-Z]{2})?",env["WA_LANGUAGE"]),
+                "Invalid WhatsApp version, number ID, template or language")
+    origin=web["build"]["args"].get("PUBLIC_SITE_URL","")
+    require(re.fullmatch("https://[a-zA-Z0-9.-]+",origin) if prod else not origin,
+            "Set HTTPS PUBLIC_SITE_URL only for production")
+    media=next(v for v in api["volumes"] if v["target"]=="/media")
+    require(media.get("read_only") and Path(media["source"]).is_dir(),"Create MEDIA_DIRECTORY before deployment")
+    port=web["ports"][0]
+    require(port["host_ip"]=="127.0.0.1","Expected loopback-only web listener")
+    return int(port["published"])
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stage",choices=["uat","production"])
+    parser.add_argument("env_file",type=Path)
+    parser.add_argument("--apply",action="store_true")
+    args=parser.parse_args()
+    path=args.env_file.resolve()
+    require(path.is_file() and not path.stat().st_mode & 0o077,"Use an owner-only environment file")
+    os.chdir(Path(__file__).resolve().parent.parent)
+    cmd=["docker","compose","-f","docker-compose.yml","-p","wellness-"+args.stage,"--env-file",str(path)]
+    env={k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR")}
+    config=json.loads(subprocess.check_output(cmd+["config","--format","json"],env=env))
+    port=validate(config,args.stage)
+    print("Validated",args.stage,"on loopback port",port)
+    if not args.apply:
+        return
+    subprocess.run(cmd+["up","-d","--build"],env=env,check=True)
+    base="http://127.0.0.1:"+str(port)
+    for _ in range(40):
+        try:
+            for endpoint in ("/api/practice","/api/editorial","/api/products"):
+                with urllib.request.urlopen(base+endpoint,timeout=4) as response:
+                    if not isinstance(json.load(response),list):
+                        raise ValueError("Invalid response")
+            print("API smoke checks passed")
+            return
+        except (OSError,ValueError):
+            time.sleep(3)
+    raise SystemExit("Smoke checks failed. Inspect the running project before routing traffic.")
+
+
+if __name__=="__main__":
+    main()

@@ -58,6 +58,15 @@ jobs:
         with:
           name: verified-backend
           path: verified
+      - name: Validate isolated UAT settings
+        run: |
+          mkdir -p private-media
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+          printf '%s\n' DB_PASSWORD=database-testing-only ADMIN_PASSWORD=admin-for-testing-only SMTP_HOST=mail.invalid SMTP_USER=test SMTP_PASSWORD=test MAIL_FROM=studio@example.invalid > "$tmp"
+          python3 deploy/release.py uat "$tmp"
+          echo RAZORPAY_KEY_ID=rzp_live_example >> "$tmp"
+          if python3 deploy/release.py uat "$tmp"; then exit 1; fi
       - run: docker compose build --build-arg JAR_STAGE=verified backend
       - run: docker compose build web
       - run: docker compose up -d --no-build
