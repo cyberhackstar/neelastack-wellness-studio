@@ -44,12 +44,12 @@ async function check(){
     await page.locator('studio-settings details').filter({has:page.locator('summary').filter({hasText:'Move With Ease'})}).getByLabel('Price in rupees').fill('1699');
     await page.getByRole('button',{name:/Serenity/}).click();
     await button('Preview website').click();
-    const preview=page.frameLocator('iframe[title="Unpublished homepage"]');
-    await preview.locator('h1').filter({hasText:'Room to move'}).waitFor();
-    assert.ok(await preview.locator('body').evaluate(body=>body.clientWidth<=390));
+    const draftView=page.frameLocator('iframe[title="Unpublished homepage"]');
+    await draftView.locator('h1').filter({hasText:'Room to move'}).waitFor();
+    assert.ok(await draftView.locator('body').evaluate(body=>body.clientWidth<=390));
     await button('Desktop').click();
     await page.waitForFunction(()=>document.querySelector('.site-view iframe').contentWindow.innerWidth>=1100);
-    assert.equal(await preview.locator('html').evaluate(html=>html.style.getPropertyValue('--forest')),'#493960');
+    assert.equal(await draftView.locator('html').evaluate(html=>html.style.getPropertyValue('--forest')),'#493960');
     assert.notEqual((await (await page.request.get(base+'/api/profile')).json()).fields.headline,'Room to move');
     await button('Close preview').click();
     await button('Today').click();
