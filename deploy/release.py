@@ -116,13 +116,17 @@ def main():
     if not args.apply:
         return
     subprocess.run(cmd+["up","-d","--build"],env=env,check=True)
+    smoke(domain,port,args.stage)
+
+
+def smoke(domain,port,stage):
     base="http://127.0.0.1:"+str(port)
     for _ in range(40):
         try:
             for endpoint in ("/api/practice","/api/editorial","/api/products"):
                 request=urllib.request.Request(base+endpoint,headers={"Host":domain} if domain else {})
                 with urllib.request.urlopen(request,timeout=4) as response:
-                    if domain and response.headers.get("X-Studio-Stage")!=args.stage:
+                    if domain and response.headers.get("X-Studio-Stage")!=stage:
                         raise ValueError("Unexpected stage")
                     if not isinstance(json.load(response),list):
                         raise ValueError("Invalid response")

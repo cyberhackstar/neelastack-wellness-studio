@@ -1,7 +1,7 @@
 import { readFileSync,writeFileSync,readdirSync,existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const root='dist/aara-wellness/browser';
+const root=process.argv[2] || 'dist/aara-wellness/browser';
 const domain=(process.env.PUBLIC_SITE_URL||'').trim().replace(/\/$/,'');
 if(domain && !/^https:\/\/[a-zA-Z0-9.-]+$/.test(domain)) throw Error('Set PUBLIC_SITE_URL to an HTTPS origin');
 const pages=[];

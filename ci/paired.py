@@ -14,6 +14,8 @@ import time
 ROOT=Path(__file__).resolve().parent.parent
 sys.path[:0]=[str(ROOT/'platform'),str(ROOT/'deploy')]
 from release import plan
+from promote import verify_site, make_target, SERVICES
+from unittest.mock import patch
 from uat import create
 
 
@@ -83,8 +85,14 @@ def run():
     assert os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('RUNNER_TEMP')
     os.chdir(ROOT)
     with tempfile.TemporaryDirectory(dir=os.environ['RUNNER_TEMP']) as tmp, ExitStack() as stack:
-        home=Path(tmp)
+        home=Path(tmp)/".wellness-uat"
         registry=create(home,['lotus.example.invalid','river.example.invalid'],[14181,14182])
+        with patch.dict(os.environ, HOME=tmp):
+            for slug in ('lotus','river'):
+                manifest={'images': {s:'sha256:'+'a'*64 for s in SERVICES}}
+                target=make_target('uat',slug,manifest)
+                assert set(target.images)==set(SERVICES)
+                (ROOT/(target.project+'.json')).unlink()
         rows=registry.records()
         a,b=rows['lotus'],rows['river']
         aa=start(home,a,stack)
@@ -93,6 +101,8 @@ def run():
             assert aa[name]!=bb[name]
         owner,student=login(home,a,aa)
         other,second=login(home,b,bb)
+        for row in (a,b):
+            verify_site(Namespace(stage="uat", domain=row["domain"], port=row["port"]))
         print('Paired UAT · two independent owner and student email logins passed',flush=True)
         call(a,'profile',headers={'Host':b['domain']},status=421)
         call(b,'student/dashboard',headers=student,status=401)
